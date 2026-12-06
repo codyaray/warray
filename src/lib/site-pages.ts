@@ -20,6 +20,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/cash", title: "Cash & reserves", icon: "🏦" },
       { href: "/cash-flow", title: "Cash flow", icon: "🌊" },
       { href: "/ledger", title: "Rent ledger", icon: "📒" },
+      { href: "/costs", title: "Costs by type", icon: "🏷️" },
       { href: "/jobs", title: "Jobs", icon: "🛠️" },
     ],
   },
