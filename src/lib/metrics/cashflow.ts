@@ -89,15 +89,15 @@ const CATEGORY_SQL = `
   case a.account_class
     when 'rent_income' then 'Rent'
     when 'other_income' then 'Other income'
-    when 'debt_interest' then 'Mortgage payments'
-    when 'debt_principal' then 'Mortgage payments'
-    when 'mortgage_escrow' then 'Lender escrow'
+    when 'debt_interest' then 'Mortgage payment (interest, principal, escrow)'
+    when 'debt_principal' then 'Mortgage payment (interest, principal, escrow)'
+    when 'mortgage_escrow' then 'Mortgage payment (interest, principal, escrow)'
     when 'owner_distribution' then 'Owner distributions'
     when 'operating_expense' then case a.expense_group
       when 'repairs_and_maintenance' then 'Repairs & maintenance'
       when 'unit_turns' then 'Unit turns'
       when 'utilities' then 'Utilities'
-      when 'insurance_and_taxes' then 'Insurance & property tax'
+      when 'insurance_and_taxes' then 'Insurance & property tax (paid directly)'
       when 'management_and_leasing' then 'Management & leasing'
       else 'Other operating' end
     else case
@@ -128,7 +128,7 @@ export async function cashMovements(ids: number[] | null, p: { from: string; to:
     query<{ post_date: string; party: string | null; description: string | null; txn_type: string | null; property_name: string | null; category: string; amount: number }>(`${base},
       top as (
         select distinct on (c.txn_id, c.property_id) c.txn_id, c.property_id,
-               case when bool_or(c.category in ('Mortgage payments', 'Lender escrow')) over (partition by c.txn_id, c.property_id) then 'Mortgage payment (interest, principal, escrow)' else c.category end as category,
+               c.category,
                sum(c.amt) over (partition by c.txn_id, c.property_id) as net
         from counter c order by c.txn_id, c.property_id, abs(c.amt) desc)
       select to_char(min(d.post_date), 'YYYY-MM-DD') post_date, min(d.party_name) party, min(d.description) description, min(d.txn_type) txn_type, pr.property_name,

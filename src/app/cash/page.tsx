@@ -19,7 +19,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const thisYear = String(new Date().getFullYear());
   const noRecentRelease = escrow.length > 0 && !escrow.some((r) => r.year >= String(Number(thisYear) - 1) && r.releases > 0);
   // Collapse the categories to six for the monthly chart; the table below keeps every one.
-  const BUCKET: Record<string, string> = { Rent: "income", "Other income": "income", "Repairs & maintenance": "repairs", "Unit turns": "repairs", "Mortgage payments": "debt", "Lender escrow": "debt", "Owner distributions": "dist", "Capital improvements": "capital", "Repaying Forte (credit card)": "capital", "Security deposits": "other_moves", "Transfers & other": "other_moves" };
+  const BUCKET: Record<string, string> = { Rent: "income", "Other income": "income", "Repairs & maintenance": "repairs", "Unit turns": "repairs", "Mortgage payment (interest, principal, escrow)": "debt", "Owner distributions": "dist", "Capital improvements": "capital", "Repaying Forte (credit card)": "capital", "Security deposits": "other_moves", "Transfers & other": "other_moves" };
   const monthly = new Map<string, Record<string, number | string>>();
   for (const r of moves.byMonth) {
     const row = monthly.get(r.month) ?? { month: r.month, income: 0, repairs: 0, costs: 0, debt: 0, dist: 0, capital: 0, other_moves: 0 };
@@ -75,7 +75,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         <Card id="cash-why" title={`Why the operating cash moved · ${period.label}`} desc="Every dollar in and out of the operating account in the period, by what it paid for. Change the period in the top bar.">
           <Chart data={movesByMonth} x="month" fmt="usd" stacked series={[
             { key: "income", label: "Rent & other income" }, { key: "repairs", label: "Repairs & unit turns", color: 1 }, { key: "costs", label: "Other operating costs", color: 2 },
-            { key: "debt", label: "Mortgage & escrow", color: 3 }, { key: "dist", label: "Owner distributions", color: 4 }, { key: "capital", label: "Capital & Forte card repayments", color: 6 }, { key: "other_moves", label: "Deposits & other", color: 5 }]} />
+            { key: "debt", label: "Mortgage payment", color: 3 }, { key: "dist", label: "Owner distributions", color: 4 }, { key: "capital", label: "Capital & Forte card repayments", color: 6 }, { key: "other_moves", label: "Deposits & other", color: 5 }]} />
         </Card>
         <Card title="In and out by category" desc={`Net change in operating cash over the period: ${usd(netMoves)}.`}>
           <DataTable rows={[...moves.byCategory, { category: "Net change", cash_in: moves.byCategory.reduce((s, r) => s + r.cash_in, 0), cash_out: moves.byCategory.reduce((s, r) => s + r.cash_out, 0), net: netMoves, txns: 0, rowid: "net-total" }]}
