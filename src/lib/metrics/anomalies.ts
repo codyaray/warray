@@ -25,7 +25,7 @@ export async function watchList(ids: number[] | null): Promise<WatchItem[]> {
                where month < date_trunc('month', current_date) - interval '3 months' group by 1, 2)
       select m.property_id, pr.property_name, m.grp, to_char(m.month,'YYYY-MM') as month, m.amt, b.med
       from m join base b using (property_id, grp) join silver.properties pr using (property_id)
-      where m.month >= date_trunc('month', current_date) - interval '3 months' and m.amt > greatest(3000, 2.5 * b.med)
+      where m.month >= date_trunc('month', current_date) - interval '3 months' and m.amt > greatest((select value from app.settings where key = 'anomaly_min_amount'), (select value from app.settings where key = 'anomaly_ratio') * b.med)
       order by m.amt - b.med desc limit 4`, ids),
     sq<{ property_id: number; property_name: string; month: string; pct: number }>(`
       select r.property_id, pr.property_name, to_char(r.month,'YYYY-MM') as month, round(100 * r.collected_in_month / nullif(r.scheduled, 0), 1) pct

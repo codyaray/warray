@@ -9,7 +9,7 @@ export type ExpenseIncrease = {
 
 /**
  * Accounts whose spend per month over the last 3 closed months is well above the 12 months before.
- * Flagged when recent >= 1.5x the base and at least $250 a month more (or a new account over $1,000 a month).
+ * Flagged by the thresholds in app.settings (expense_increase_*).
  */
 export async function expenseIncreases(ids: number[] | null) {
   return sq<ExpenseIncrease>(`
@@ -28,7 +28,7 @@ export async function expenseIncreases(ids: number[] | null) {
       round((s.recent - s.base) * 12) extra_per_year,
       s.account_name ~* '^(water|gas|electricity|garbage|utilities)' as utility
     from s join silver.properties pr using (property_id)
-    where (s.base > 0 and s.recent >= 1.5 * s.base and s.recent - s.base >= 250) or (s.base = 0 and s.recent >= 1000)
+    where (s.base > 0 and s.recent >= (select value from app.settings where key = 'expense_increase_ratio') * s.base and s.recent - s.base >= (select value from app.settings where key = 'expense_increase_min_monthly')) or (s.base = 0 and s.recent >= (select value from app.settings where key = 'expense_new_account_min_monthly'))
     order by s.recent - s.base desc limit 15`, ids);
 }
 
@@ -44,7 +44,7 @@ export async function repeatUnits(ids: number[] | null) {
       select unit_id, count(*)::int requests, max(created_on)::text last_request,
         (array_agg(issue order by issue) filter (where issue is not null and issue not like 'Other%'))[1] any_issue,
         count(distinct occupancy_id) tenancies
-      from w where unit_id is not null group by unit_id having count(*) >= 4),
+      from w where unit_id is not null group by unit_id having count(*) >= (select value from app.settings where key = 'repeat_request_min')),
     top as (
       select distinct on (unit_id) unit_id, issue from (
         select unit_id, issue, count(*) c from w where issue is not null and issue not like 'Other%' and unit_id is not null group by 1, 2) x order by unit_id, c desc)
@@ -90,7 +90,7 @@ export async function recurringIssues(ids: number[] | null) {
     select property_name, system, count(*)::int requests, count(distinct unit_id)::int units_affected,
       string_agg(distinct issue, ', ') issues, min(created_on)::text first, max(created_on)::text last
     from w where system is not null group by property_name, system
-    having count(*) >= 6 and count(distinct to_char(created_on, 'YYYY-MM')) >= 4
+    having count(*) >= (select value from app.settings where key = 'repeat_system_min_requests') and count(distinct to_char(created_on, 'YYYY-MM')) >= (select value from app.settings where key = 'repeat_system_min_months')
     order by count(*) desc limit 14`, ids);
 }
 
@@ -105,6 +105,6 @@ export async function capexCandidates(ids: number[] | null) {
     from silver.bills b join silver.properties p using (property_id)
     where b.bill_date >= current_date - 730 and ${inScope("b.property_id")}
       and trim(b.account_name) in ('Plumbing','HVAC (Heat, Ventilation, Air)','Roof Repair','Electric Work','Flooring/Carpeting','Painting','Elevator','Appliances','Porch','Window/Door Material','Maintenance')
-    group by 1, 2, 3 having count(*) >= 3 and sum(coalesce(b.paid, 0) + coalesce(b.unpaid, 0)) >= 3000
+    group by 1, 2, 3 having count(*) >= (select value from app.settings where key = 'capex_repeat_min_bills') and sum(coalesce(b.paid, 0) + coalesce(b.unpaid, 0)) >= (select value from app.settings where key = 'capex_repeat_min_total')
     order by total desc limit 14`, ids);
 }

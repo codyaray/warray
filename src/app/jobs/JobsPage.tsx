@@ -23,7 +23,7 @@ export default async function JobsPage({ tab }: { tab: JobTab }) {
   const scope = await getScope();
   const [all, byMonth, loose] = await Promise.all([jobs(scope.ids), jobSpendByMonth(scope.ids), unlinkedBills(scope.ids)]);
   const turns = all.filter((j) => j.kind === "Unit turn");
-  const wos = all.filter((j) => j.kind === "Work order" && j.total >= 250);
+  const wos = all.filter((j) => j.kind === "Work order");
   const sug = all.filter((j) => j.kind === "Suggested");
   const named = all.filter((j) => j.is_named);
   const sum = (rows: Job[]) => rows.reduce((s, r) => s + r.total, 0);
@@ -61,7 +61,7 @@ export default async function JobsPage({ tab }: { tab: JobTab }) {
       </Card>
     ),
     "work-orders": (
-      <Card title="Work-order jobs" desc="Each work order with bills, outside unit turns. Jobs under $250 are left out of this list.">
+      <Card title="Work-order jobs" desc="Each work order with bills, outside unit turns. Very small jobs are left out (the cutoff is a setting).">
         <DataTable rows={wos} rowHref={href} columns={cols([{ key: "vendors", label: "Vendors", format: (v: string | null) => v ?? "" }])} />
       </Card>
     ),

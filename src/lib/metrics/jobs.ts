@@ -6,7 +6,11 @@ export type Job = {
   days: number | null; target_days: number | null; reported_billed: number | null;
 };
 
-const SINCE = "2025-01-01";
+/** The first day jobs and bills reach back to: January 1 of the year in app.settings (history_since_year). */
+async function since() {
+  const [r] = await query<{ d: string }>("select make_date((select value from app.settings where key = 'history_since_year')::int, 1, 1)::text as d");
+  return r.d;
+}
 
 /** Jobs that started or ended since 2025, biggest first. */
 export async function jobs(ids: number[] | null, kind?: Job["kind"]) {
@@ -16,7 +20,9 @@ export async function jobs(ids: number[] | null, kind?: Job["kind"]) {
            bills, total::float total, unpaid::float unpaid, vendors, accounts, days, target_days, reported_billed::float reported_billed
     from gold.jobs_named
     where coalesce(to_date, from_date) >= $2 and ($1::bigint[] is null or property_id = any($1::bigint[])) and ($3::text is null or kind = $3)
-    order by total desc`, [ids, SINCE, kind ?? null]);
+      and (kind <> 'Suggested' or total >= (select value from app.settings where key = 'job_suggest_min_total'))
+      and (kind <> 'Work order' or total >= (select value from app.settings where key = 'job_work_order_min_total'))
+    order by total desc`, [ids, await since(), kind ?? null]);
   return rows;
 }
 
@@ -41,7 +47,7 @@ export async function jobSpendByMonth(ids: number[] | null) {
            coalesce(sum(total) filter (where job_type = 'capital'), 0)::float capital,
            coalesce(sum(total) filter (where job_type in ('repair', 'other')), 0)::float repairs
     from gold.jobs_named where coalesce(to_date, from_date) >= $2 and ($1::bigint[] is null or property_id = any($1::bigint[]))
-    group by 1 order by 1`, [ids, SINCE]);
+    group by 1 order by 1`, [ids, await since()]);
 }
 
 export type UnlinkedBill = { bill_date: string; property_name: string | null; payee_name: string; account_name: string; approval_status: string; amount: number; unpaid: number };
@@ -56,5 +62,5 @@ export async function unlinkedBills(ids: number[] | null) {
       and (a.expense_group in ('repairs_and_maintenance', 'unit_turns') or b.account_name ~* 'capital|improvement')
       and b.account_name !~* 'landscap|management|distribution|clearing'
       and ($1::bigint[] is null or b.property_id = any($1::bigint[]))
-    order by amount desc limit 100`, [ids, SINCE]);
+    order by amount desc limit 100`, [ids, await since()]);
 }

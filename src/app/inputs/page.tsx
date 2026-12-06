@@ -1,4 +1,5 @@
 import { Callout, Card } from "@/components/ui";
+import { query } from "@/lib/db";
 import { portfolioData } from "@/lib/metrics/portfolio";
 import { saveInputs } from "./actions";
 
@@ -13,6 +14,8 @@ const F = ({ id, name, label, value, type = "text", step, hint }: { id: number; 
 
 export default async function InputsPage() {
   const { props, settings } = await portfolioData(null);
+  const SHOWN = ["cap_rate_low", "cap_rate_high", "target_ltv", "target_dscr", "market_rate"];
+  const thresholds = (await query<{ key: string; value: number | null; note: string | null }>("select key, value, note from app.settings order by key")).filter((r) => !SHOWN.includes(r.key));
   return (
     <>
       <div className="page-head"><h1>Inputs</h1></div>
@@ -28,6 +31,15 @@ export default async function InputsPage() {
             <label className="field"><span>Today&apos;s refinance rate (%)</span><input name="setting__market_rate" defaultValue={settings.market_rate ?? ""} placeholder="e.g. a lender quote" /></label>
           </div>
         </Card>
+        <div style={{ marginTop: 8 }}>
+          <Card title="Thresholds" desc="When a screen flags something (an expense increase, a repeat repair, a suggested job), these are the cut-offs.">
+            <div className="form-grid">
+              {thresholds.map((t) => (
+                <label className="field" key={t.key}><span>{t.note ?? t.key}</span><input name={`setting__${t.key}`} defaultValue={t.value ?? ""} /></label>
+              ))}
+            </div>
+          </Card>
+        </div>
         {props.map((p) => (
           <div key={p.property_id} style={{ marginTop: 8 }}>
             <Card title={p.name} desc={`${p.street}, ${p.city} · ${p.units} units · ${p.entity ?? ""}`}>

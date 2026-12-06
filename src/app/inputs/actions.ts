@@ -39,9 +39,10 @@ export async function saveInputs(formData: FormData) {
       [id, v.acquired_on, v.purchase_price, v.cap_rate, v.appraised_value, v.appraised_on, v.loan_balance, v.loan_balance_as_of, v.loan_type, v.prepay_ends_on, v.prepay_terms, v.market_rate, v.notes],
     );
   }
-  for (const key of ["cap_rate_low", "cap_rate_high", "target_ltv", "target_dscr", "market_rate"]) {
-    const n = num(formData.get(`setting__${key}`));
-    await db.query("update app.settings set value = $2 where key = $1", [key, n]);
+  // Every setting the form sends; only keys that already exist are updated.
+  for (const [name, raw] of formData.entries()) {
+    if (!name.startsWith("setting__")) continue;
+    await db.query("update app.settings set value = $2 where key = $1", [name.slice("setting__".length), num(raw)]);
   }
   revalidatePath("/portfolio", "layout");
   revalidatePath("/inputs");
