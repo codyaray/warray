@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <div className="relative flex h-dvh overflow-hidden bg-canvas dark:bg-slate-950">
+          <div className="relative flex h-dvh overflow-clip bg-canvas dark:bg-slate-950">
             <AppNavigation navMode={isNavMode(stored) ? stored : null} />
             <div className="flex flex-col flex-1 min-w-0">
               <ShortcutsProvider>

@@ -34,7 +34,7 @@ function NavLinks({ pathname, collapsed, keepLayout, onNavigate }: NavLinksProps
   const active = activeHref(pathname);
 
   return (
-    <nav data-sentry-unmask className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden flex-1">
+    <nav data-sentry-unmask className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden flex-1 min-h-0">
       {NAV_GROUPS.map((section) => {
         const containsActiveItem = section.items.some((item) => item.href === active);
         const list = (
@@ -119,13 +119,13 @@ export default function AppNavigation({ navMode = null }: { navMode?: NavMode | 
 
       {/* Desktop sidebar. In auto-hide the wrapper holds the rail's width and the aside floats over the page. */}
       <div
-        className={`hidden lg:block flex-shrink-0 self-stretch relative transition-all duration-300 ${railOpen ? "z-rail-open" : "z-rail"} ${autoHide || collapsed ? "w-16" : "w-64"}`}
+        className={`hidden lg:block flex-shrink-0 self-stretch min-h-0 relative transition-all duration-300 ${railOpen ? "z-rail-open" : "z-rail"} ${autoHide || collapsed ? "w-16" : "w-64"}`}
         {...peekHandlers}
       >
         <aside
           aria-label="Sidebar navigation"
           data-auto-hide={autoHide || undefined}
-          className={`flex h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 flex-col ${
+          className={`flex h-full min-h-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 flex-col ${
             autoHide ? `absolute inset-y-0 left-0 overflow-hidden ${railOpen ? "w-64 shadow-xl" : "w-16"}` : collapsed ? "w-16" : "w-64"
           }`}
         >
