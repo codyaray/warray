@@ -24,7 +24,7 @@ A property-based test (PBT, `fast-check`) states a rule that must hold for **any
 **How**
 - One file per area in `tests/lib/<name>-fuzz.test.ts`, `import fc from "fast-check"`, `fc.assert(fc.property(arb, (x) => { ... }), { numRuns: 200 to 500 })`. They run in `pnpm test:unit` with the rest; keep each file well under a second.
 - Generate hostile input on purpose: mix `fc.string()`, `fc.string({ unit: "binary" })` and `fc.constantFrom(...)` fragments joined together (`javascript:`, `..`, `%2e`, `\t`, `//`, `<script`). A uniformly random string rarely hits the interesting prefix.
-- No real time: pin "now" with `useFakeClock()` or `vi.setSystemTime()`, and generate dates as arbitrary instants, not `new Date()` (`dates-and-timezones.md`: include DST days and 23:30 and 00:30 Eastern).
+- No real time: pin "now" with `useFakeClock()` or `vi.setSystemTime()`, and generate dates as arbitrary instants, not `new Date()`.
 - **A failure is a finding.** fast-check prints the seed and the shrunk counterexample: reproduce it with `{ seed, path }`, fix the code, and **add the counterexample as an ordinary example test** so it stays pinned. If it can't be fixed now, write it as a `KNOWN GAP` test and a `docs/TODO.md` entry (`defer-to-todo.md`), not a loosened property.
 - Never narrow a property, lower `numRuns`, or add `fc.pre()` filters until it passes. If a property is wrong, say why in a comment and fix the statement.
 

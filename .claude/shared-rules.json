@@ -1,0 +1,17 @@
+{
+  "source": "~/git/codyaray/claude-rules",
+  "rules": [
+    "ship-via-pr",
+    "branch-hygiene",
+    "public-repo-hygiene",
+    "no-hardcoded-config",
+    "tests-with-every-change",
+    "defer-to-todo",
+    "delegate-self-contained-work",
+    "subagent-models",
+    "github-cli",
+    "pr-feedback",
+    "avoid-shell-complexity"
+  ],
+  "bundles": ["postgres", "hub-ui"]
+}

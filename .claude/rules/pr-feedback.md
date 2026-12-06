@@ -11,7 +11,7 @@ Update PR description when significant changes are made—whether from addressin
 ## Parallelize across PR feedback sources
 Feedback on a PR comes from several places; check all of them, not just the review comments:
 
-- **PR checks** (`gh pr checks <number>`): all of CI, whatever is listed. Failed logs: `gh run view <run-id> --log-failed`. See `pr-watch.md` for watching them.
+- **PR checks** (`gh pr checks <number>`): all of CI, whatever is listed. Failed logs: `gh run view <run-id> --log-failed`. Watch them in the background (`gh pr checks <number> --watch`) rather than polling.
 - **Review comments and bot comments** on the PR: `gh api repos/{owner}/{repo}/pulls/{pr}/comments` for inline threads, `gh pr view <number> --comments` for the conversation.
 
 When more than one source has problems, use subagents to address them in parallel.
