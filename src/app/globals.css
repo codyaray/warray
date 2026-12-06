@@ -1,0 +1,165 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Colours for charts come from the validated reference palette (dataviz skill), light and dark: series colours, status
+ * colours, and the few neutrals charts need. Everything else uses Tailwind utilities, as in Hedgie Hub, with the dark
+ * theme selected by the `dark` class that next-themes sets on <html>.
+ */
+:root {
+  --background: #f4f6f9;
+  --foreground: #334155;
+  --ink: #191919;
+  --ink-2: #666666;
+  --surface: #ffffff;
+  --page: #f4f6f9;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --good-text: #006c10;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --s7: #6a4ce2;
+  --s8: #ec4647;
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+}
+.dark {
+  --background: #020617;
+  --foreground: #e2e8f0;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --surface: #0f172a;
+  --page: #020617;
+  --grid: #1e293b;
+  --axis: #475569;
+  --border: rgba(255, 255, 255, 0.1);
+  --good-text: #53c556;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --s7: #9887ef;
+  --s8: #eb6263;
+}
+
+body { color: var(--foreground); background: var(--background); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; line-height: 1.4; }
+
+@layer base {
+  h1 { @apply text-lg font-semibold text-slate-900 dark:text-slate-100; }
+  h2 { @apply text-[13px] font-semibold text-slate-900 dark:text-slate-100; }
+  [id] { scroll-margin-top: 72px; }
+}
+
+/* Page furniture. Class names are kept so pages read the same; each is Tailwind utilities. */
+@layer components {
+  .page-head { @apply mb-1 flex flex-wrap items-baseline justify-between gap-3; }
+  .sub { @apply mb-3 text-xs text-slate-500 dark:text-slate-400; }
+  .section { @apply mb-1.5 mt-4 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400; }
+  .scope-note { @apply mb-1 text-xs text-slate-500 dark:text-slate-400; }
+  .scope-note b { @apply text-slate-900 dark:text-slate-100; }
+  .more { @apply mt-2.5 text-xs text-slate-500 dark:text-slate-400; }
+  .row-link { @apply text-accent-600 no-underline hover:underline dark:text-accent-400; }
+  .card-link { @apply whitespace-nowrap text-xs text-accent-600 no-underline hover:underline dark:text-accent-400; }
+  .neg { @apply text-red-600; }
+  .btn { @apply cursor-pointer rounded-md border-0 bg-accent-600 px-4 py-1.5 font-semibold text-white hover:brightness-110; }
+  code { @apply rounded bg-slate-100 px-1 dark:bg-slate-800; }
+
+  .tiles { @apply grid gap-2; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .tile { @apply relative flex min-h-[96px] flex-col gap-0.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900; }
+  .tile .label { @apply text-xs text-slate-500 dark:text-slate-400; }
+  .tile .value { @apply text-2xl font-semibold leading-tight text-slate-900 dark:text-slate-100; }
+  .tile .note { @apply text-[11.5px] text-slate-500 dark:text-slate-400; }
+  .tile .bench { @apply mt-auto border-t border-slate-100 pt-1 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400; }
+  .tile-link { @apply cursor-pointer no-underline transition-colors hover:border-accent-500; }
+  .tile-link::after { content: "→"; @apply absolute right-2.5 top-2 text-slate-400 opacity-60 transition-opacity; }
+  .tile-link:hover::after { @apply text-accent-600 opacity-100; }
+  .pill { @apply inline-flex items-center gap-1 text-[11px]; }
+  .dot { @apply inline-block h-2 w-2 rounded-full; }
+
+  .cards { @apply grid gap-2; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .card { @apply min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900; }
+  .card header { @apply mb-0.5 flex items-baseline justify-between gap-2; }
+  .card .desc { @apply mb-1.5 text-[11.5px] text-slate-500 dark:text-slate-400; }
+  .callout { @apply my-2 rounded-md border border-l-[3px] border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400; border-left-color: var(--status-warning); }
+  .callout b { @apply text-slate-900 dark:text-slate-100; }
+
+  .legend { @apply mb-1 flex flex-wrap gap-3 text-[11.5px] text-slate-500 dark:text-slate-400; }
+  .legend span { @apply inline-flex items-center gap-1.5; }
+  .swatch { @apply inline-block h-2.5 w-2.5 rounded-sm; }
+  .tooltip { @apply rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900; }
+  .tooltip .t { @apply mb-0.5 text-slate-500 dark:text-slate-400; }
+  .tooltip .r { @apply flex items-center justify-between gap-1.5; }
+  details { @apply mt-1.5; }
+  summary { @apply cursor-pointer text-[11.5px] text-slate-500 dark:text-slate-400; }
+
+  /* Plain tables (the standard grid brings its own Tailwind classes). */
+  table { @apply w-full border-collapse text-xs; }
+  th, td { @apply border-b border-slate-100 py-1 pl-0 pr-2 text-left dark:border-slate-800; }
+  th { @apply font-medium text-slate-500 dark:text-slate-400; }
+  td.n, th.n { @apply text-right tabular-nums; }
+  .scroll { @apply max-h-[520px] overflow-auto; }
+  .dim-row { @apply p-3.5 text-center text-slate-500 dark:text-slate-400; }
+
+  .crumbs { @apply mb-1.5 text-[12.5px] text-slate-500 dark:text-slate-400; }
+  .crumbs a { @apply text-accent-600 no-underline hover:underline dark:text-accent-400; }
+  .crumbs b { @apply text-slate-900 dark:text-slate-100; }
+  .watch { @apply m-0 mt-1 flex list-none flex-col gap-1.5 p-0; }
+  .watch li { @apply flex items-baseline gap-2; }
+  .watch a { @apply text-slate-900 no-underline hover:text-accent-600 hover:underline dark:text-slate-100; }
+  .periods { @apply mb-2.5 mt-1.5 flex flex-wrap gap-1; }
+  .periods a { @apply rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-500 no-underline dark:border-slate-700 dark:text-slate-400; }
+  .periods a[aria-current="true"] { @apply border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900; }
+  .seg { @apply my-1 mb-2 inline-flex overflow-hidden rounded-md border border-slate-200 dark:border-slate-700; }
+  .seg a { @apply px-2.5 py-0.5 text-xs text-slate-500 no-underline dark:text-slate-400; }
+  .seg a[aria-current="true"] { @apply bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900; }
+
+  .form-grid { @apply grid gap-x-3 gap-y-2; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .field { @apply flex flex-col gap-0.5 text-xs text-slate-500 dark:text-slate-400; }
+  .field input { @apply rounded-md border border-slate-300 bg-white px-2 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100; }
+
+  /* Pivot table */
+  .pivot-wrap { @apply max-h-[520px]; }
+  .pivot th, .pivot td { @apply whitespace-nowrap py-1 pl-2 pr-2.5; }
+  .pivot th:first-child, .pivot td:first-child { @apply sticky left-0 z-raised bg-white dark:bg-slate-900; }
+  .pivot thead th { @apply sticky top-0 z-float bg-white dark:bg-slate-900; }
+  .pivot thead th:first-child { @apply z-sticky; }
+  .pivot tfoot td { @apply sticky bottom-0 border-t-2 border-slate-300 bg-white font-semibold dark:border-slate-600 dark:bg-slate-900; }
+  .pivot .tot { @apply font-semibold; }
+  .pivot .dim { @apply text-slate-400 opacity-60; }
+
+  /* The guided trace: a panel that explains where a number comes from */
+  .trace { @apply fixed bottom-4 right-4 z-overlay w-[min(360px,calc(100vw-36px))] rounded-xl border border-accent-500 bg-white p-3.5 shadow-2xl dark:bg-slate-900; }
+  .trace-head { @apply flex items-baseline justify-between gap-2; }
+  .trace-x { @apply cursor-pointer border-0 bg-transparent text-lg leading-none text-slate-500; }
+  .trace-text { @apply mb-1 mt-1.5 text-slate-900 dark:text-slate-100; }
+  .trace-val { @apply my-1 mb-2 flex flex-col gap-0.5 rounded-md bg-slate-50 px-2 py-1.5 text-[12.5px] dark:bg-slate-800; }
+  .trace-val span { @apply text-slate-500 dark:text-slate-400; }
+  .trace-nav { @apply flex flex-wrap gap-1.5; }
+  .trace-btn { @apply cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-1 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100; }
+  .trace-btn.primary { @apply border-accent-600 bg-accent-600 font-semibold text-white; }
+  .trace-step { @apply mt-2 text-[11.5px] text-slate-500 dark:text-slate-400; }
+}
+
+/* Chart internals follow the chart palette. */
+.recharts-cartesian-grid line { stroke: var(--grid); }
+.recharts-text { fill: var(--ink-2); font-size: 11px; }
+
+/* Landing on a number: a link such as /pnl#line-cfads scrolls to that row and flashes it. */
+tr:target, td:target, .card:target, .tile:target { outline: 2px solid var(--status-warning); outline-offset: -2px; background: color-mix(in srgb, var(--status-warning) 16%, transparent); animation: land 2.6s ease-out 1; }
+tr:target td { font-weight: 600; }
+@keyframes land { from { background: color-mix(in srgb, var(--status-warning) 55%, transparent); } }
+.trace-hi { outline: 3px solid var(--status-warning) !important; outline-offset: -3px; background: color-mix(in srgb, var(--status-warning) 22%, transparent) !important; animation: pulse 1.6s ease-in-out 2; }
+tr.trace-hi td { font-weight: 700; }
+@keyframes pulse { 50% { background: color-mix(in srgb, var(--status-warning) 45%, transparent); } }
+
+@media print { .no-print { display: none !important; } header, aside, nav[role="tablist"] { display: none !important; } body { background: #fff; color: #000; } }
