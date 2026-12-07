@@ -1,17 +1,19 @@
 import { notFound } from "next/navigation";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
+import { jobGap } from "@/lib/job-gap";
 import { jobByKey } from "@/lib/metrics/jobs";
 import { nameJob } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-const usd = (v: number) => fmt(v, "usd");
+const usd = (v: number) => fmt(v, "usd2");
 
 export default async function JobDetail({ searchParams }: { searchParams: Promise<{ key?: string }> }) {
   const { key = "" } = await searchParams;
-  const { job, lines } = await jobByKey(key);
+  const { job, lines, unbilled } = await jobByKey(key);
   if (!job) notFound();
+  const gap = job.reported_billed === null ? null : jobGap(job.total, job.reported_billed, unbilled);
   return (
     <>
       <Breadcrumb items={[{ label: "Jobs", href: "/jobs" }, { label: job.title }]} />
@@ -40,6 +42,21 @@ export default async function JobDetail({ searchParams }: { searchParams: Promis
             { key: "bill_date", label: "Billed" }, { key: "payee_name", label: "Vendor" }, { key: "account_name", label: "Account" }, { key: "approval_status", label: "Approval" },
             { key: "paid", label: "Paid", numeric: true, format: usd }, { key: "unpaid", label: "Unpaid", numeric: true, format: usd }]} />
         </Card>
+        {(unbilled.length > 0 || (gap !== null && gap.gap !== 0)) && (
+          <Card title="Work orders with no bill" desc="On this turn in AppFolio, but not in the total above because no bill is linked to them. A bill may exist without the link.">
+            {gap !== null && gap.gap !== 0 && (
+              <p className="desc">
+                AppFolio&apos;s total billed minus the total above is <b>{usd(gap.gap)}</b>. Work orders with no bill add up to <b>{usd(gap.listed)}</b>
+                {gap.unexplained === 0 ? ", which matches." : `, leaving ${usd(gap.unexplained)} unexplained.`}
+              </p>
+            )}
+            {unbilled.length > 0 && (
+              <DataTable plain rows={unbilled} columns={[
+                { key: "work_order_id", label: "Work order" }, { key: "created_on", label: "Created" }, { key: "description", label: "Description" },
+                { key: "vendor_name", label: "Vendor" }, { key: "amount", label: "Amount", numeric: true, format: usd }]} />
+            )}
+          </Card>
+        )}
       </div>
       {job.kind === "Suggested" && <Callout><b>A suggestion, not a fact.</b> These bills share a building, account, vendor and month. If they are separate small jobs, leave it unnamed.</Callout>}
     </>

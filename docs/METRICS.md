@@ -19,6 +19,12 @@ All figures come from AppFolio's Reports API for the Warray property group, stor
 | DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (accounts 6121, 6121.01, 6122). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
 
+## Jobs
+
+- **Job total**: paid plus unpaid of the bill lines linked to the job. A unit turn's lines are those whose work order belongs to the turn.
+- **AppFolio's total billed** (unit turns): `total_billed` from the unit-turn report, shown as is. It can differ from the job total.
+- **Work orders with no bill**: the turn's work orders, not canceled, with an amount and no bill line. The job page compares their sum with the difference between the two figures above. That they make up the difference is observed, not documented by AppFolio.
+
 ## Known distortions
 
 - **Renovation spend in operating expense.** A renovation period booked unit turns, supplies, flooring and painting as operating expense, which depresses trailing-12-month NOI. Not reclassified.

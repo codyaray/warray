@@ -36,7 +36,20 @@ export async function jobByKey(key: string) {
     select to_char(b.bill_date, 'YYYY-MM-DD') bill_date, b.payee_name, b.account_name, b.approval_status,
            coalesce(b.paid, 0)::float paid, coalesce(b.unpaid, 0)::float unpaid
     from gold.job_bill_lines l join silver.bills b using (bill_line_id) where l.job_key = $1 order by b.bill_date, b.payee_name`, [key]);
-  return { job: job ?? null, lines };
+  // A turn's work orders that carry an amount but have no bill line: not in the job's total.
+  const unbilled = key.startsWith("turn:") ? await query<{ work_order_id: number; created_on: string | null; description: string | null; vendor_name: string | null; amount: number }>(`
+    -- Each report is read once: joining the plain views row by row takes over a minute.
+    with w as materialized (
+      select payload from bronze.current_rows where report = 'work_order' and 'turn:' || (payload->>'unit_turn_id') = $1
+    ),
+    billed as materialized (select distinct work_order_id from silver.bills where work_order_id is not null)
+    select silver.big(w.payload->>'work_order_id') work_order_id, to_char(silver.dt(w.payload->>'created_at'), 'YYYY-MM-DD') created_on,
+           w.payload->>'job_description' description, w.payload->>'vendor' vendor_name, silver.money(w.payload->>'amount')::float amount
+    from w
+    where silver.money(w.payload->>'amount') > 0 and silver.dt(w.payload->>'canceled_on') is null
+      and silver.big(w.payload->>'work_order_id') not in (select work_order_id from billed)
+    order by 2, 1`, [key]) : [];
+  return { job: job ?? null, lines, unbilled };
 }
 
 /** Spend by month and job type, for the overview chart. */

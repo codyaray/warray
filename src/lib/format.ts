@@ -1,4 +1,4 @@
-export type Fmt = "usd" | "usd0" | "pct" | "pct0" | "num" | "days" | "x";
+export type Fmt = "usd" | "usd0" | "usd2" | "pct" | "pct0" | "num" | "days" | "x";
 
 const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -8,6 +8,7 @@ export function fmt(v: number | null | undefined, f: Fmt): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "n/a";
   switch (f) {
     case "usd": return `${v < 0 ? "-" : ""}$${nf0.format(Math.abs(v))}`;
+    case "usd2": return `${v < 0 ? "-" : ""}$${nf2.format(Math.abs(v))}`;
     case "usd0": return `${v < 0 ? "-" : ""}$${compact(Math.abs(v))}`;
     case "pct": return `${nf1.format(v)}%`;
     case "pct0": return `${nf0.format(v)}%`;
