@@ -5,7 +5,7 @@ import { ROLE_LABELS, ROLES, type Role } from "@/lib/auth/permissions";
 
 const SELECT = "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm px-2 py-1 max-w-40";
 
-/** Header controls: which organization is shown (when there is more than one), and an admin's "view as" role. */
+/** Header controls: which organization is shown (when there is more than one), and the role an admin is viewing as. */
 export function SessionSwitcher({ orgs, orgId, viewingAs, canViewAs }: { orgs: { id: string; name: string }[]; orgId: string; viewingAs: Role | null; canViewAs: boolean }) {
   return (
     <>
@@ -15,9 +15,12 @@ export function SessionSwitcher({ orgs, orgId, viewingAs, canViewAs }: { orgs: {
         </select>
       )}
       {canViewAs && (
-        <select aria-label="View as role" className={SELECT} value={viewingAs ?? "admin"} onChange={(e) => void viewAs(e.target.value)}>
-          {ROLES.map((r) => <option key={r} value={r}>{r === "admin" ? ROLE_LABELS.admin : `View as ${ROLE_LABELS[r].toLowerCase()}`}</option>)}
-        </select>
+        <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <span className="hidden sm:inline whitespace-nowrap">Viewing as</span>
+          <select aria-label="Viewing as" className={`${SELECT} text-slate-900 dark:text-slate-100`} value={viewingAs ?? "admin"} onChange={(e) => void viewAs(e.target.value)}>
+            {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+          </select>
+        </label>
       )}
     </>
   );

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap;
 -- `supabase test db` installs pgtap in the extensions schema; the assertions below also run as ream_app. Rolled back.
 grant usage on schema extensions to ream_app;
-select plan(18);
+select plan(25);
 
 select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
 
@@ -52,7 +52,20 @@ select lives_ok($$ select gold.refresh_cost_lines() $$, 'the app may rebuild its
 select throws_ok(format('select silver.rebuild(%L)', :'b'), '42501', null, 'but not anyone else''s derived tables');
 select throws_ok('select app.create_org(''test-c'', ''C'')', '42501', null, 'nor create organizations');
 
+-- Settings: members and the name, each limited to the current organization.
+select app.add_member('Ada@Example.com', 'admin');
+select app.add_member('ada@example.com', 'accountant');
+select results_eq('select email, role from app.org_members()',
+  $$ values ('ada@example.com', 'accountant'), ('ada@example.com', 'admin') $$, 'A adds a member with two roles, stored once');
+select is(app.remove_member('ada@example.com', 'admin'), false, 'the only admin cannot be removed');
+select is(app.remove_member('ada@example.com', 'accountant'), true, 'another role can');
+update app.orgs set name = 'Renamed';
+select throws_ok('select * from app.users', '42501', null, 'the app cannot read the user list');
+
 select set_config('app.org_id', :'b', true) \g /dev/null
+select is_empty('select * from app.org_members()', 'B does not see A''s members');
+select is(app.remove_member('ada@example.com', 'accountant'), true, 'removing in B touches only B');
+select results_eq('select name from app.orgs', array['Test B'], 'A''s rename did not touch B');
 select results_eq('select property_name from silver.properties', array['B Building'], 'B sees only its property');
 select is((select value from app.settings where key = 'target_ltv'), 75::numeric, 'A''s change did not touch B');
 select is((select count(*)::int from gold.cost_lines), 1, 'A''s rebuild left B''s cost lines alone');

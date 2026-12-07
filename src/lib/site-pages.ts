@@ -50,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/data", title: "Data coverage", icon: "🗄️", permission: "data.read" },
       { href: "/inputs", title: "Inputs", icon: "✏️", permission: "investments.write" },
+      { href: "/settings", title: "Settings", icon: "⚙️", permission: "org.manage" },
     ],
   },
 ];

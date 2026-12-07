@@ -15,6 +15,10 @@ describe("permissions", () => {
     expect(can(["accountant"], "investments.read")).toBe(false);
   });
 
+  it("lets only admins manage members", () => {
+    for (const role of ROLES) expect(can([role], "org.manage")).toBe(role === "admin");
+  });
+
   it("gives someone with two roles the union", () => {
     expect(can(["leasing_agent", "accountant"], "financials.read")).toBe(true);
     expect(can(["leasing_agent", "accountant"], "dashboard.leasing_agent")).toBe(true);

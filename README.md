@@ -22,6 +22,7 @@ node --env-file=.env.prod --env-file=.env.local scripts/appfolio-import.ts --gro
 Each customer is an organization; row-level security keeps their data apart. There is no sign-in yet, so run it locally only. The app opens as admin of every organization (the header's role menu shows what each role sees), or as one member if `REAM_DEV_USER_EMAIL` is set.
 
 ```bash
+# Admins can rename the organization and manage members on /settings. New organizations are created here.
 node --env-file=.env.local scripts/org.ts list
 node --env-file=.env.local scripts/org.ts rename default "<your organization>"
 node --env-file=.env.local scripts/org.ts grant <slug> <email> <role>   # admin, property_manager, asset_manager, accountant, leasing_agent

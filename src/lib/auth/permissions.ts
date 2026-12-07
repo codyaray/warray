@@ -27,6 +27,7 @@ const GRANTS = {
   "investments.read": ["asset_manager"], // value, debt, equity, returns
   "investments.write": ["asset_manager"],
   "data.read": [], // what has been imported
+  "org.manage": [], // organization name, members and roles
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof GRANTS;

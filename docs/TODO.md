@@ -32,7 +32,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Column-level limits: "no contact PII" for asset managers and accountants is not enforced (no page shows contact details today).
 - Role matrix (`src/lib/auth/permissions.ts`) is the draft from the architecture doc: confirm that property managers see no financials and leasing agents see no residents.
 - Links to pages a role cannot open still show on dashboards; they land on "No access".
-- No admin screen for members; use `scripts/org.ts`. Role changes are not audit-logged.
+- Members and the organization name are managed at `/settings`; creating an organization is still `scripts/org.ts`. Role changes are not audit-logged, and there are no email invitations.
 
 ## Before offering REAM to other AppFolio users
 - **Chart of accounts is hardcoded to one account's numbering** (4100 rent, 6121/6122/6124 debt, 1150-1170 cash, expense-group ranges, "due to forte", "Forte card"). Another customer's numbers would be wrong, silently. Make the mapping per organization.
