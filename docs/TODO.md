@@ -57,7 +57,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Decide whether the shared rules repo becomes a general shared framework (rules, synced files, and a package for the code now copied from Hub). Deferred because it means a rename and a packaging choice.
 
 ## Testing
-- CI does not block a bad change yet: `main` has no branch protection, so a failed gate only turns the run red. Needs a ruleset requiring `Test and coverage` and `Migrations and pgTAP`, then everyone ships through PRs (`project-checks.md`).
+- Auto-merge needs the `GH_TOKEN_AUTO_MERGE` repository secret (a fine-grained token, Contents and Pull requests write). Until the owner sets it, the Auto-merge check fails and PRs are merged by hand.
 - Pages and server actions under `src/app` are almost untested; add tests and raise the floors in `config/coverage.json`.
 - Coverage counts `src/` only: the importer and other scripts, and the SQL views behind the metrics, are not gated. The SQL needs more pgTAP tests.
 - Hub also lints and gates duplicated and unused code; not taken yet.
