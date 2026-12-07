@@ -43,7 +43,7 @@ export default async function RulesPage() {
           </table>
         </Card>
       </div>
-      <Callout><b>Local only.</b> Rules are stored in the local database table <code>app.cost_type_rules</code>, never in the repository. There is no sign-in yet, so anyone who can open this page can change them.</Callout>
+      <Callout><b>Local only.</b> Rules are stored in the local database table <code>app.cost_type_rules</code>, never in the repository.</Callout>
     </>
   );
 }

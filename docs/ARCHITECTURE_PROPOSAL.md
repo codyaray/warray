@@ -129,7 +129,8 @@ This is a starting guess from the dashboards in the brief. Two things to decide:
 
 - **Organizations** (one per customer) in one pooled database. Isolation is row-level security on every table plus `security_invoker` views; the app runs as `ream_app` with `app.org_id` set per transaction.
 - **Roles**: the four above plus admin, several per person. Pages and write actions ask for a permission (`src/lib/auth/permissions.ts`, which now holds the matrix). Admins can view the app as any role.
-- **Not built**: sign-in, property-level grants, column-level PII limits (`docs/TODO.md`).
+- **Sign-in**: Supabase Auth, emailed link or code, no passwords. Membership by address grants access, and only a session that proves the inbox counts.
+- **Not built**: property-level grants, column-level PII limits (`docs/TODO.md`).
 
 ## 10. Decisions recorded and open items
 

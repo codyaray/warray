@@ -3,7 +3,7 @@
 //
 //   node --env-file=.env.local scripts/db-logins.ts
 //
-// Writes APP_DATABASE_URL and AUTH_DATABASE_URL to .env.local, both here and in the main checkout, which new worktrees
+// Writes APP_DATABASE_URL, AUTH_DATABASE_URL and the local Supabase URL and anon key (for sign-in) to .env.local, both here and in the main checkout, which new worktrees
 // copy. Apply migrations first.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -53,6 +53,14 @@ try {
   }
 } finally {
   await db.end();
+}
+
+// Ask the running stack, so a changed port or key is picked up.
+const status = execFileSync("supabase", ["status", "-o", "env"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+for (const [key, from] of [["NEXT_PUBLIC_SUPABASE_URL", "API_URL"], ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "ANON_KEY"]]) {
+  const value = envValue(status, from)?.replace(/^"|"$/g, ""); // status quotes its values
+  if (!value) throw new Error(`supabase status did not report ${from}`);
+  values[key] = value;
 }
 
 for (const file of files) {

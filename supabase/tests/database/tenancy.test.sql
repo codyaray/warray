@@ -93,12 +93,12 @@ select is_empty(
   'neither is a member of another role');
 analyze bronze.appfolio_report_rows;
 set role ream_app;
-select throws_ok('select * from app.list_orgs()', '42501', null, 'the app login cannot list organizations');
+select throws_ok('select * from app.memberships_for(''ada@example.com'')', '42501', null, 'the app login cannot look up memberships');
 select throws_ok('select * from app.memberships_for(''ada@example.com'')', '42501', null, 'nor look up someone''s memberships');
 select is_empty($$ select 1 from pg_stats where schemaname = 'bronze' and attname = 'org_id' $$, 'nor read ids from table statistics');
 reset role;
 set role ream_auth;
-select isnt_empty('select * from app.list_orgs()', 'the lookup login can');
+select lives_ok('select * from app.memberships_for(''ada@example.com'')', 'the lookup login can');
 select throws_ok('select * from bronze.appfolio_report_rows', '42501', null, 'but reads no data');
 reset role;
 

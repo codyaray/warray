@@ -48,7 +48,7 @@ export default async function AdminHome() {
         ))}
       </div>
       <p className="more">How much data is behind this, and how far back it goes: <Link href="/data">data coverage</Link>.</p>
-      <Callout><b>There is no sign-in yet.</b> Each role&apos;s pages and actions are limited to its permissions; use the role menu in the header to see the app as that role.</Callout>
+      <Callout><b>Roles.</b> Each role&apos;s pages and actions are limited to its permissions; use the role menu in the header to see the app as that role.</Callout>
     </>
   );
 }
