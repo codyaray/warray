@@ -24,4 +24,5 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 
 ## Hub conventions not yet taken
 - CI and quality gates (knip, jscpd), migration-order and squawk checks, gitleaks, fast-check property tests, config-as-code.
-- A remote, branch protection and PR-based shipping (`.claude/rules/ship-via-pr.md` describes the target).
+- CI, branch protection and PR-based shipping (`.claude/rules/ship-via-pr.md` describes the target; until then commits go straight to `main`).
+- Repository name: `warray` for now; brainstorm and rename later.
