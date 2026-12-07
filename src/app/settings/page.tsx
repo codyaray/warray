@@ -35,6 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card title="Chart of accounts" desc="Which of your accounts is rent, cash, mortgage and so on, and how expenses are grouped.">
           <Link href="/settings/accounts" className="card-link">Account mapping →</Link>
         </Card>
+        <Card title="AppFolio"><Link href="/settings/appfolio" className="card-link">Credentials →</Link></Card>
         <Card title={`Members (${members.size})`}>
           {members.size === 0 ? <p className="desc">Nobody has been added yet.</p> : (
             <table>

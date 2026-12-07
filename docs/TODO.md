@@ -42,7 +42,8 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Some accounts are still recognised by name, so another customer's differently named ones are missed silently: "Property Tax" and "Property Insurance" (the P&L's big three, stabilised NOI), prepaid rent, security deposit and capital accounts in cash movements, and the utility flag in Insights. Needs roles for tax and insurance on `/settings/accounts`.
 - An organization with no account for a role (no parking, no management card) is warned about it for good; add a "we have none" choice to the mapping.
 - Account mapping changes are not audit-logged.
-- AppFolio credentials come from one `.env.prod`; store them per organization, encrypted (Supabase Vault), and schedule syncs per organization.
+- Imports are run by hand: schedule syncs per organization. Needs hosting, a job that runs the importer for each organization with its saved credentials, and a place to keep each one's property group.
+- AppFolio credentials can be saved or replaced at `/settings/appfolio`, not removed or tested there, and changes are not audit-logged. Supabase also lets `service_role` read Vault: before hosting, keep that key out of the app.
 - Cost-type rules take a customer's regular expression and run it in the database: add a statement timeout or restrict the syntax.
 - Someone who takes over the app server holds both database logins and can reach every organization. `app.org_id` is still chosen by the app: for a hosted service, derive it from the signed-in user's token.
 - The app's own queries (`src/lib/metrics/`) join on AppFolio ids without `org_id`; they run only under row-level security.

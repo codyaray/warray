@@ -3,17 +3,18 @@
 // Prints the SHAPE of a report (column names, inferred types, row counts, paging, timing),
 // never row values, and writes nothing to disk. Run it with the env file loaded by Node:
 //
-//   node --env-file=.env.prod scripts/appfolio-discover.ts groups [--match warray]
-//   node --env-file=.env.prod scripts/appfolio-discover.ts probe rent_roll --group <id>
-//   node --env-file=.env.prod scripts/appfolio-discover.ts probe general_ledger --group <id> \
+//   node --env-file=.env.local scripts/appfolio-discover.ts groups [--match warray] [--org <slug>]
+//   node --env-file=.env.local scripts/appfolio-discover.ts probe rent_roll --group <id>
+//   node --env-file=.env.local scripts/appfolio-discover.ts probe general_ledger --group <id> \
 //        --from 2026-11-01 --to 2026-11-30
 //
 // Only POST requests to /api/v2/reports/<name>.json are made (that is how reports are read;
-// it changes nothing in AppFolio). Credentials are read from the environment and are never printed.
+// it changes nothing in AppFolio). Credentials are never printed. They are the organization's saved ones, read from the
+// database (DATABASE_URL). With one organization and none saved, those in the environment are used: add
+// --env-file=.env.prod BEFORE .env.local.
 
-const SUBDOMAIN = process.env.APPFOLIO_DATABASE_SUBDOMAIN ?? "";
-const CLIENT_ID = process.env.APPFOLIO_CLIENT_ID ?? "";
-const CLIENT_SECRET = process.env.APPFOLIO_CLIENT_SECRET ?? "";
+import pg from "pg";
+import { appfolioOrigin, loadCredentials, nextPageUrl } from "../src/lib/appfolio-credentials.ts";
 
 // The documented limit (unofficial source) is 7 requests per 15 seconds: stay under it.
 const MIN_GAP_MS = 2300;
@@ -25,11 +26,25 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-if (!/^[a-z0-9-]+$/i.test(SUBDOMAIN)) fail("APPFOLIO_DATABASE_SUBDOMAIN is missing or not a bare subdomain (e.g. acme).");
-if (!CLIENT_ID || !CLIENT_SECRET) fail("APPFOLIO_CLIENT_ID and APPFOLIO_CLIENT_SECRET must be set.");
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : undefined;
+}
 
-const AUTH = `Basic ${Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString("base64")}`;
-const BASE = `https://${SUBDOMAIN}.appfolio.com`;
+const DATABASE_URL = process.env.DATABASE_URL ?? "";
+if (!DATABASE_URL) fail("DATABASE_URL is missing (add --env-file=.env.local).");
+if (!/@(127\.0\.0\.1|localhost)[:/]/.test(DATABASE_URL) && !process.argv.includes("--allow-remote")) {
+  fail("DATABASE_URL is not local. Pass --allow-remote to read credentials from a hosted database.");
+}
+const db = new pg.Client({ connectionString: DATABASE_URL });
+await db.connect();
+const chosen = await loadCredentials(db, arg("org"), process.env).catch((e: Error) => fail(e.message));
+await db.end();
+console.log(`Credentials of ${chosen.slug}, from the ${chosen.source}.`);
+
+const { subdomain: SUBDOMAIN, clientId, clientSecret } = chosen.credentials;
+const AUTH = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`;
+const BASE = appfolioOrigin(SUBDOMAIN);
 
 let lastCall = 0;
 async function throttle(): Promise<void> {
@@ -116,11 +131,6 @@ function describe(rows: Record<string, unknown>[]): void {
   }
 }
 
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > -1 ? process.argv[i + 1] : undefined;
-}
-
 async function groups(): Promise<void> {
   const page = await post(reportUrl("property_group_directory"), { property_visibility: "all" });
   console.log(`property_group_directory: HTTP ${page.status}, ${page.rows.length} rows, ${page.ms} ms`);
@@ -181,7 +191,7 @@ async function probe(report: string): Promise<void> {
     }
     total += page.rows.length;
     if (!page.next) break;
-    url = page.next;
+    url = nextPageUrl(page.next, SUBDOMAIN);
     if (n === MAX_PAGES) console.log(`  more pages exist (next_page_url present); stopped after ${MAX_PAGES}`);
   }
   console.log(`\nRows seen: ${total}`);
@@ -190,4 +200,4 @@ async function probe(report: string): Promise<void> {
 const [command, report] = process.argv.slice(2);
 if (command === "groups") await groups();
 else if (command === "probe" && report) await probe(report);
-else fail("Usage: appfolio-discover.ts groups | probe <report_name> [--group id] [--from d] [--to d] [--as-of d] [--param k=v]");
+else fail("Usage: appfolio-discover.ts groups | probe <report_name> [--org slug] [--group id] [--from d] [--to d] [--as-of d] [--param k=v]");

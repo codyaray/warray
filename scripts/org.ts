@@ -5,7 +5,12 @@
 //   node --env-file=.env.local scripts/org.ts rename <slug> "<name>"
 //   node --env-file=.env.local scripts/org.ts grant  <slug> <email> <role>
 //   node --env-file=.env.local scripts/org.ts revoke <slug> <email> <role>
+//
+// Save an organization's AppFolio credentials from the APPFOLIO_* environment variables (never from arguments):
+//
+//   node --env-file=.env.prod --env-file=.env.local scripts/org.ts set-appfolio <slug>
 import pg from "pg";
+import { envCredentials, saveCredentials } from "../src/lib/appfolio-credentials.ts";
 
 const [command, slug, a, b] = process.argv.slice(2);
 if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DATABASE_URL ?? "")) throw new Error("local database only");
@@ -31,8 +36,13 @@ try {
     await db.query("insert into app.memberships (org_id, user_id, role) values ($1, $2, $3) on conflict do nothing", [org, user.rows[0].id, b]);
   } else if (command === "revoke" && slug && a && b) {
     await db.query("delete from app.memberships m using app.users u where m.user_id = u.id and m.org_id = $1 and u.email = lower($2) and m.role = $3", [await orgId(), a, b]);
+  } else if (command === "set-appfolio" && slug && !a) {
+    const credentials = envCredentials(process.env);
+    if (!credentials) throw new Error("APPFOLIO_DATABASE_SUBDOMAIN, APPFOLIO_CLIENT_ID and APPFOLIO_CLIENT_SECRET are missing or invalid (see .env.example).");
+    await saveCredentials(db, await orgId(), credentials);
+    console.log(`Saved the AppFolio credentials of ${slug}.`);
   } else {
-    throw new Error("usage: org.ts list | create <slug> <name> | rename <slug> <name> | grant|revoke <slug> <email> <role>");
+    throw new Error("usage: org.ts list | create <slug> <name> | rename <slug> <name> | grant|revoke <slug> <email> <role> | set-appfolio <slug>");
   }
 } finally {
   await db.end();
