@@ -3,6 +3,7 @@
 Things decided against or deferred, so they are not lost. See `.claude/rules/defer-to-todo.md`.
 
 ## Data
+- **A building with a blank name in AppFolio's reports is missing from the rent ledger**: `gold.rent_ledger` joins tenant ledger rows to properties by name, so about a quarter of rent rows are dropped, and the figures built on it (rent collection) leave that building out. Found while fixing unit names, and left because it changes money figures. Needs a join that works without the name (check what ids `resident_financial_activity` carries), then a comparison with AppFolio's own report.
 - Lead and application history is only about one month deep; find the AppFolio parameters for full history.
 - Building-level cash is pooled across buildings (bills are paid from one building's account for another); there is no bank-statement source.
 - Loan balances, prepayment dates and a refinance rate are entered by hand on `/inputs`; until then debt screens use implied values.

@@ -1,7 +1,9 @@
 -- Organization isolation. Two made-up organizations that reuse the same AppFolio ids, as two real accounts would.
 begin;
 create extension if not exists pgtap;
-select plan(17);
+-- `supabase test db` installs pgtap in the extensions schema; the assertions below also run as ream_app. Rolled back.
+grant usage on schema extensions to ream_app;
+select plan(18);
 
 select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
 
@@ -21,6 +23,9 @@ select pg_temp.import(o, 'general_ledger', '{"txn_id":"1","txn_detail_id":"1","a
 from unnest(array[:'a', :'b']::uuid[]) o;
 select pg_temp.import(:'a', 'property_directory', '{"property_id":"1","property_name":"A Building","units":"2"}');
 select pg_temp.import(:'b', 'property_directory', '{"property_id":"1","property_name":"B Building","units":"4"}');
+-- The unit report can leave the building name blank.
+select pg_temp.import(o, 'unit_directory', '{"unit_id":"1","property_id":"1","property_name":"","unit_name":"unit-101"}')
+from unnest(array[:'a', :'b']::uuid[]) o;
 select silver.refresh_all(:'a');
 select silver.refresh_all(:'b');
 
@@ -34,6 +39,7 @@ select is((select count(*)::int from bronze.appfolio_report_rows), 0, 'no organi
 
 select set_config('app.org_id', :'a', true) \g /dev/null
 select results_eq('select property_name from silver.properties', array['A Building'], 'A sees only its property');
+select results_eq('select property_name from silver.units', array['A Building'], 'a unit with no building name takes its own organization''s property name');
 select is((select count(*)::int from gold.pnl_monthly), 1, 'metrics through views and derived tables hold one organization');
 select is((select sum(amount) from gold.pnl_monthly), 100::numeric, 'and are not doubled by the other organization');
 select is((select count(*)::int from app.orgs), 1, 'A cannot list other organizations');
