@@ -1,8 +1,10 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { cashByProperty, cashMovements, cashSeries, escrowHistory } from "@/lib/metrics/cashflow";
+import { accountText } from "@/lib/metrics/accounts";
 import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
@@ -17,11 +19,11 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const scope = await getScope(e);
   const isEntity = !!e && !scope.isAll;
   const period = await getPeriod();
-  const [rows, series, moves, escrow] = await Promise.all([cashByProperty(scope.ids), cashSeries(scope.ids), cashMovements(scope.ids, period), escrowHistory(scope.ids)]);
+  const [rows, series, moves, escrow, escrowAccount] = await Promise.all([cashByProperty(scope.ids), cashSeries(scope.ids), cashMovements(scope.ids, period), escrowHistory(scope.ids), accountText("escrow", "the lender escrow account")]);
   const thisYear = String(new Date().getFullYear());
   const noRecentRelease = escrow.length > 0 && !escrow.some((r) => r.year >= String(Number(thisYear) - 1) && r.releases > 0);
   // Collapse the categories to six for the monthly chart; the table below keeps every one.
-  const BUCKET: Record<string, string> = { Rent: "income", "Other income": "income", "Repairs & maintenance": "repairs", "Unit turns": "repairs", "Mortgage payment (interest, principal, escrow)": "debt", "Owner distributions": "dist", "Capital improvements": "capital", "Repaying Forte (credit card)": "capital", "Security deposits": "other_moves", "Transfers & other": "other_moves" };
+  const BUCKET: Record<string, string> = { Rent: "income", "Other income": "income", "Repairs & maintenance": "repairs", "Unit turns": "repairs", "Mortgage payment (interest, principal, escrow)": "debt", "Owner distributions": "dist", "Capital improvements": "capital", "Repaying the management company card": "capital", "Security deposits": "other_moves", "Transfers & other": "other_moves" };
   const monthly = new Map<string, Record<string, number | string>>();
   for (const r of moves.byMonth) {
     const row = monthly.get(r.month) ?? { month: r.month, income: 0, repairs: 0, costs: 0, debt: 0, dist: 0, capital: 0, other_moves: 0 };
@@ -50,6 +52,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       <Breadcrumb items={isEntity ? [{ label: "Cash & reserves", href: "/cash" }, { label: scope.label }] : [{ label: "Cash & reserves" }]} />
       <div className="page-head"><h1>Cash & reserves{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">How much cash there is, how much is set aside as reserves, and how long the cash lasts. Ledger balances at the last month-end posted, not bank statements.</p>
+      <MissingAccounts needs={["operating_cash", "reserve_cash", "deposit_cash", "deposit_liability", "escrow", "rent_income", "interest", "principal", "capital_asset", "card_payable", "expense_groups"]} />
 
       <div className="tiles">
         <Tile href="#cash-why" label="Operating cash" value={usd(tot.operating)} note={`Covers ${months(cover)} of expenses and debt service (${usd(tot.need)} a month, last 12 months)`} status={cover === null ? undefined : cover >= 3 ? "good" : cover >= 1.5 ? "warning" : "serious"} />
@@ -77,7 +80,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         <Card id="cash-why" title={`Why the operating cash moved · ${period.label}`} desc="Every dollar in and out of the operating account in the period, by what it paid for. Change the period in the top bar.">
           <Chart data={movesByMonth} x="month" fmt="usd" stacked series={[
             { key: "income", label: "Rent & other income" }, { key: "repairs", label: "Repairs & unit turns", color: 1 }, { key: "costs", label: "Other operating costs", color: 2 },
-            { key: "debt", label: "Mortgage payment", color: 3 }, { key: "dist", label: "Owner distributions", color: 4 }, { key: "capital", label: "Capital & Forte card repayments", color: 6 }, { key: "other_moves", label: "Deposits & other", color: 5 }]} />
+            { key: "debt", label: "Mortgage payment", color: 3 }, { key: "dist", label: "Owner distributions", color: 4 }, { key: "capital", label: "Capital & management card repayments", color: 6 }, { key: "other_moves", label: "Deposits & other", color: 5 }]} />
         </Card>
         <Card title="In and out by category" desc={`Net change in operating cash over the period: ${usd(netMoves)}.`}>
           <DataTable rows={[...moves.byCategory, { category: "Net change", cash_in: moves.byCategory.reduce((s, r) => s + r.cash_in, 0), cash_out: moves.byCategory.reduce((s, r) => s + r.cash_out, 0), net: netMoves, txns: 0, rowid: "net-total" }]}
@@ -92,7 +95,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         </Card>
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
-        <Card id="cash-escrow" title="Where the lender escrow comes from" desc="The escrow figure is the running total of the Mortgage - Escrow account (6124): each mortgage payment adds its escrow share, and a release is recorded only if someone books the lender paying tax or insurance. It is not a lender statement.">
+        <Card id="cash-escrow" title="Where the lender escrow comes from" desc={`The escrow figure is the running total of ${escrowAccount}: each mortgage payment adds its escrow share, and a release is recorded only if someone books the lender paying tax or insurance. It is not a lender statement.`}>
           <DataTable plain rows={escrow} columns={[
             { key: "year", label: "Year" }, { key: "deposits", label: "Paid in", numeric: true, format: usd }, { key: "releases", label: "Released", numeric: true, format: usd },
             { key: "balance", label: "Balance at year-end", numeric: true, format: usd }, { key: "last_release", label: "Last release", format: (v: string | null) => v ?? "none" }]} />

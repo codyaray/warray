@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
@@ -106,6 +107,7 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
       <div className="page-head"><h1>Accountant</h1></div>
       <p className="sub">Are the books right and the cash where it should be? Cash-basis ledger from AppFolio.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["rent_income", "operating_cash", "reserve_cash", "deposit_cash", "deposit_liability"]} />
       <Tabs basePath={ACCT_BASE} initialTab={tab} key={tab} tabs={ACCT_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

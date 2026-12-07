@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { JOB_TYPE_LABEL } from "@/lib/job-types";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
@@ -90,6 +91,7 @@ export default async function JobsPage({ tab }: { tab: JobTab }) {
       <div className="page-head"><h1>Jobs</h1></div>
       <p className="sub">The middle level between one bill and the P&amp;L: a unit turn, a repair, a replacement. Built from AppFolio work orders and unit turns, plus suggestions for spend no work order covers.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["expense_groups"]} />
       <Tabs basePath={JOBS_BASE} initialTab={tab} key={tab} tabs={JOB_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

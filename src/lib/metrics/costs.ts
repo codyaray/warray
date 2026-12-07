@@ -3,7 +3,7 @@ import { query } from "@/lib/db";
 const PARAMS = (ids: number[] | null, p: { from: string; to: string }) => [ids, p.from, p.to];
 const WHERE = `($1::bigint[] is null or c.property_id = any($1::bigint[])) and c.post_date >= $2::date and c.post_date < $3::date`;
 
-export type CostSummary = { cost_type: string; total: number; operating_cash: number; escrow: number; forte_card: number; journal: number; lines: number };
+export type CostSummary = { cost_type: string; total: number; operating_cash: number; escrow: number; mgmt_card: number; journal: number; lines: number };
 
 /** Cost lines in the scope and period, by cost type and by how they were paid. */
 export async function costSummary(ids: number[] | null, p: { from: string; to: string }) {
@@ -11,7 +11,7 @@ export async function costSummary(ids: number[] | null, p: { from: string; to: s
     select c.cost_type, sum(c.amount)::float total,
            coalesce(sum(c.amount) filter (where c.paid_via = 'Operating cash'), 0)::float operating_cash,
            coalesce(sum(c.amount) filter (where c.paid_via = 'Escrow'), 0)::float escrow,
-           coalesce(sum(c.amount) filter (where c.paid_via = 'Forte card'), 0)::float forte_card,
+           coalesce(sum(c.amount) filter (where c.paid_via = 'Management company card'), 0)::float mgmt_card,
            coalesce(sum(c.amount) filter (where c.paid_via = 'Journal entry'), 0)::float journal,
            count(*)::int lines
     from gold.cost_lines c where ${WHERE} group by 1 order by sum(c.amount) desc`, PARAMS(ids, p));
@@ -37,7 +37,7 @@ export async function costDetail(type: string, ids: number[] | null, p: { from: 
       from gold.cost_lines_tagged c left join silver.properties pr using (property_id) where ${W} order by abs(c.amount) desc limit 60`, params),
     query<Record<string, string | number | null>>(`
       select c.month, sum(c.amount) filter (where c.paid_via = 'Operating cash')::float operating_cash, sum(c.amount) filter (where c.paid_via = 'Escrow')::float escrow,
-             sum(c.amount) filter (where c.paid_via = 'Forte card')::float forte_card, sum(c.amount) filter (where c.paid_via = 'Journal entry')::float journal
+             sum(c.amount) filter (where c.paid_via = 'Management company card')::float mgmt_card, sum(c.amount) filter (where c.paid_via = 'Journal entry')::float journal
       from gold.cost_lines_tagged c where ${W} group by 1 order by 1`, params),
     query<{ job_key: string | null; job_title: string | null; job_type: string; total: number; lines: number }>(`
       select c.job_key, c.job_title, coalesce(c.job_type, 'none') job_type, sum(c.amount)::float total, count(*)::int lines

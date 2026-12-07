@@ -4,7 +4,7 @@ create extension if not exists pgtap;
 -- `supabase test db` installs pgtap in the extensions schema; the assertions below also run as ream_app. Rolled back.
 grant usage on schema extensions to ream_app, ream_auth;
 grant ream_auth to current_user; -- so the test can act as it
-select plan(33);
+select plan(37);
 
 select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
 
@@ -33,6 +33,9 @@ from unnest(array[:'a', :'b']::uuid[]) o;
 -- Tenant ledger rows are imported one month at a time; the scope is the month.
 update bronze.sync_runs set scope = '2000-01' where report = 'resident_financial_activity' and org_id in (:'a', :'b');
 update bronze.appfolio_report_rows set scope = '2000-01' where report = 'resident_financial_activity' and org_id in (:'a', :'b');
+-- Each organization maps its own accounts; here both use the same numbers differently.
+insert into app.account_mapping (org_id, account_number, role, expense_group)
+values (:'a', '4100', 'rent_income', null), (:'a', '6171', null, 'utilities'), (:'b', '4100', 'rent_income', null), (:'b', '6171', null, 'repairs_and_maintenance');
 select silver.refresh_all(:'a');
 select silver.refresh_all(:'b');
 
@@ -51,11 +54,15 @@ select results_eq('select property_name, charges from gold.rent_ledger', $$ valu
 select is((select count(*)::int from gold.pnl_monthly), 1, 'metrics through views and derived tables hold one organization');
 select is((select sum(amount) from gold.pnl_monthly), 100::numeric, 'and are not doubled by the other organization');
 select is((select count(*)::int from app.orgs), 1, 'A cannot list other organizations');
+select results_eq('select account_number, expense_group from app.account_mapping order by 1', $$ values ('4100', null), ('6171', 'utilities') $$, 'A sees only its account mapping');
+select results_eq('select expense_group from gold.pnl_monthly', array['utilities'], 'and its figures follow it');
 
 select throws_ok(
   format('insert into app.job_names (org_id, job_key, name) values (%L, %L, %L)', :'b', 'wo:1', 'x'),
   '42501', null, 'A cannot write into B');
 update app.settings set value = 99 where key = 'target_ltv';
+update app.account_mapping set expense_group = 'unit_turns' where account_number = '6171';
+select lives_ok($$ select silver.refresh_accounts() $$, 'the app may rebuild its own accounts after mapping them');
 select lives_ok($$ select gold.refresh_cost_lines() $$, 'the app may rebuild its own cost lines');
 select throws_ok(format('select silver.rebuild(%L)', :'b'), '42501', null, 'but not anyone else''s derived tables');
 select throws_ok('select app.create_org(''test-c'', ''C'')', '42501', null, 'nor create organizations');
@@ -77,6 +84,7 @@ select results_eq('select name from app.orgs', array['Test B'], 'A''s rename did
 select results_eq('select property_name from silver.properties', array['B Building'], 'B sees only its property');
 select is((select value from app.settings where key = 'target_ltv'), 75::numeric, 'A''s change did not touch B');
 select is((select count(*)::int from gold.cost_lines), 1, 'A''s rebuild left B''s cost lines alone');
+select results_eq('select expense_group from gold.pnl_monthly', array['repairs_and_maintenance'], 'and A''s mapping change did not touch B');
 reset role;
 
 select is(

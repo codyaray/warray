@@ -6,14 +6,15 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Lead and application history is only about one month deep; find the AppFolio parameters for full history.
 - Building-level cash is pooled across buildings (bills are paid from one building's account for another); there is no bank-statement source.
 - Loan balances, prepayment dates and a refinance rate are entered by hand on `/inputs`; until then debt screens use implied values.
-- Lender escrow is the ledger total of account 6124 and ignores tax and insurance the lender paid but nobody booked; add an input for the lender-statement balance.
+- Lender escrow is the ledger total of the escrow account and ignores tax and insurance the lender paid but nobody booked; add an input for the lender-statement balance.
 - Bills with no work order (`/jobs/no-work-order`): confirm with AppFolio whether work orders exist for the large electric, HVAC and unit-turn bills.
 
 ## Metrics
+- Accounts mapped as "Other capital account" count as capital in cash movements but not in a building's cost, as before the mapping was added; confirm which of them are building cost and remap them.
 - Decide whether the 2025 renovation spend counts as capital or operating for NOI and DSCR (Jobs can tag it capital; the P&L books it as AppFolio does).
 - Economic occupancy counts garage and parking units as units; exclude them like the building unit counts do.
 - Suggested jobs are grouped by month, so a job that spans two months shows twice; merge them.
-- Parking: compare listed rent of rented items with ledger account 4108 each month.
+- Parking: compare listed rent of rented items with the parking income account each month.
 
 - Returns: depreciation is straight-line on the purchase price (no later capital additions, cost segregation or bonus depreciation) unless the annual figure is entered; after-sale returns (selling costs, recapture, IRR) are not computed.
 - Returns: equity is today's even when Cash flow shows a past period; keeping a history of values and balances would allow return on average equity and measured appreciation.
@@ -38,7 +39,9 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Members and the organization name are managed at `/settings`; creating an organization is still `scripts/org.ts`. Role changes and sign-ins are not audit-logged, and there are no email invitations.
 
 ## Before offering REAM to other AppFolio users
-- **Chart of accounts is hardcoded to one account's numbering** (4100 rent, 6121/6122/6124 debt, 1150-1170 cash, expense-group ranges, "due to forte", "Forte card"). Another customer's numbers would be wrong, silently. Make the mapping per organization.
+- Some accounts are still recognised by name, so another customer's differently named ones are missed silently: "Property Tax" and "Property Insurance" (the P&L's big three, stabilised NOI), prepaid rent, security deposit and capital accounts in cash movements, and the utility flag in Insights. Needs roles for tax and insurance on `/settings/accounts`.
+- An organization with no account for a role (no parking, no management card) is warned about it for good; add a "we have none" choice to the mapping.
+- Account mapping changes are not audit-logged.
 - AppFolio credentials come from one `.env.prod`; store them per organization, encrypted (Supabase Vault), and schedule syncs per organization.
 - Cost-type rules take a customer's regular expression and run it in the database: add a statement timeout or restrict the syntax.
 - Someone who takes over the app server holds both database logins and can reach every organization. `app.org_id` is still chosen by the app: for a hosted service, derive it from the signed-in user's token.

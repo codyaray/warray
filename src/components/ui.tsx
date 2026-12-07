@@ -57,7 +57,8 @@ export function Callout({ children }: { children: ReactNode }) {
 }
 
 export function DataTable(props: {
-  columns: { key: string; label: string; numeric?: boolean; format?: (v: never) => string }[];
+  /** `render` puts a control in the cell (use with `plain`, so no row is paged away from its form). */
+  columns: { key: string; label: string; numeric?: boolean; format?: (v: never) => string; render?: (row: Record<string, unknown>) => ReactNode }[];
   rows: Record<string, unknown>[];
   /** Makes the first cell of each row a link. */
   rowHref?: (row: Record<string, unknown>) => string | null;
@@ -73,7 +74,7 @@ export function DataTable(props: {
     const cells: GridRow["cells"] = {};
     for (const c of props.columns) {
       const v = r[c.key];
-      cells[c.key] = { t: c.format ? c.format(v as never) : String(v ?? ""), s: typeof v === "number" || typeof v === "string" ? v : v === null || v === undefined ? null : v === true ? 1 : v === false ? 0 : String(v) };
+      cells[c.key] = { n: c.render?.(r), t: c.format ? c.format(v as never) : String(v ?? ""), s: typeof v === "number" || typeof v === "string" ? v : v === null || v === undefined ? null : v === true ? 1 : v === false ? 0 : String(v) };
     }
     return { id, href: props.rowHref?.(r) ?? null, pinned: !!id && /total$/.test(id), cells };
   });

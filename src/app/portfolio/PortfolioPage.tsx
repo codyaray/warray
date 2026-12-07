@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import Link from "next/link";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
@@ -178,6 +179,7 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
       <div className="page-head"><h1>Portfolio</h1><Link href="/inputs" className="card-link no-print">Edit inputs →</Link></div>
       <p className="sub">What we own, what it is worth, what it owes, and what to do about it. Estimates are labelled.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["interest", "principal", "capital_asset", "loan", "expense_groups"]} />
       <Tabs basePath={PORTFOLIO_BASE} initialTab={tab} key={tab} tabs={PORTFOLIO_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

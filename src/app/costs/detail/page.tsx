@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
@@ -30,6 +31,7 @@ export default async function CostDetail({ searchParams }: { searchParams: Promi
       <div className="page-head"><h1>{heading}</h1></div>
       <p className="sub">{period.label}. {opexOnly ? "Operating-expense lines" : "Every line"} with this cost type{sp.job ? " and job type" : ""}, by building, account, vendor and job.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["operating_cash", "escrow", "card_payable", "interest", "principal", "expense_groups"]} />
       <div className="tiles" style={{ marginTop: 8 }}>
         <Tile label="Total" value={usd(total)} note={`${d.lines.length ? "Largest 60 lines below" : "No lines in this period"}`} />
         <Tile label="Buildings" value={String(d.byBuilding.length)} />
@@ -37,7 +39,7 @@ export default async function CostDetail({ searchParams }: { searchParams: Promi
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
         <Card title="By month and how it was paid" desc="Escrow means the lender paid it from the escrow account.">
-          <Chart data={d.byMonth} x="month" fmt="usd" stacked series={[{ key: "operating_cash", label: "Operating cash" }, { key: "escrow", label: "Escrow", color: 1 }, { key: "forte_card", label: "Forte card", color: 2 }, { key: "journal", label: "Journal entry", color: 3 }]} />
+          <Chart data={d.byMonth} x="month" fmt="usd" stacked series={[{ key: "operating_cash", label: "Operating cash" }, { key: "escrow", label: "Escrow", color: 1 }, { key: "mgmt_card", label: "Management card", color: 2 }, { key: "journal", label: "Journal entry", color: 3 }]} />
         </Card>
         <Card title="By building" desc="Click a building to see just its cost lines in Profit & loss.">
           <DataTable rows={d.byBuilding} rowHref={(r) => `/pnl?e=p:${r.property_id}&period=${period.id}`} columns={[

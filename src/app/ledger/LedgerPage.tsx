@@ -1,8 +1,10 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
 import { UnitPicker } from "@/components/UnitPicker";
 import { Callout, Card, DataTable, ScopeNote } from "@/components/ui";
 import { fmt, monthLabel } from "@/lib/format";
+import { accountText } from "@/lib/metrics/accounts";
 import { ledgerData } from "@/lib/metrics/ledger";
 import { getScope } from "@/lib/scope";
 
@@ -15,7 +17,7 @@ export type LedgerTab = (typeof LEDGER_TABS)[number]["id"];
 
 export default async function LedgerPage({ tab, unit }: { tab: LedgerTab; unit: string | null }) {
   const scope = await getScope();
-  const d = await ledgerData(unit, scope.ids);
+  const [d, rentAccount] = await Promise.all([ledgerData(unit, scope.ids), accountText("rent_income", "the rent income account")]);
   const usd = (v: number) => fmt(v, "usd");
   // The unit's table shows only months with a charge or payment; accounts that have gone quiet are summarised.
   const activeRows = d.rows.filter((r) => r.active);
@@ -47,7 +49,7 @@ export default async function LedgerPage({ tab, unit }: { tab: LedgerTab; unit: 
               columns={[{ key: "a", label: "" }, { key: "v", label: "Amount", numeric: true, format: usd }]} />
           </Card>
         </div>
-        <Callout><b>Method.</b> Scheduled rent is rent charged (account 4100) in the month. A payment first clears the oldest unpaid balance, then the current month&apos;s charge; any excess is prepaid. Allocation is computed from monthly totals, so it can differ from AppFolio&apos;s own application of an individual payment to an individual charge.</Callout>
+        <Callout><b>Method.</b> Scheduled rent is rent charged ({rentAccount}) in the month. A payment first clears the oldest unpaid balance, then the current month&apos;s charge; any excess is prepaid. Allocation is computed from monthly totals, so it can differ from AppFolio&apos;s own application of an individual payment to an individual charge.</Callout>
       </>
     ),
     unit: (
@@ -84,6 +86,7 @@ export default async function LedgerPage({ tab, unit }: { tab: LedgerTab; unit: 
       <div className="page-head"><h1>Rent ledger</h1></div>
       <p className="sub">Rent scheduled each month and how payments were allocated to it, oldest balance first. Units only: no tenant names.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["rent_income"]} />
       <Tabs basePath={LEDGER_BASE} initialTab={tab} key={tab} tabs={LEDGER_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

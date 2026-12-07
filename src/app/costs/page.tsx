@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
@@ -25,6 +26,7 @@ export default async function CostsPage() {
       <div className="page-head"><h1>Costs by type</h1></div>
       <p className="sub">What each cost was for, however it was paid. Property tax is one total whether it came out of escrow, operating cash or a journal entry. {period.label}.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["operating_cash", "escrow", "card_payable", "interest", "principal", "expense_groups"]} />
       <div className="tiles" style={{ marginTop: 8 }}>
         <Tile href={detail("Property tax")} label="Property tax" value={usd(sum(tax))} note={tax[0] ? `${usd(tax[0].escrow)} through escrow, ${usd(tax[0].operating_cash)} from operating cash` : "None in this period"} />
         <Tile href={detail("Insurance")} label="Insurance" value={usd(sum(ins))} note={ins[0] ? `${usd(ins[0].operating_cash)} from operating cash, ${usd(ins[0].escrow)} through escrow` : "None in this period"} />
@@ -36,7 +38,7 @@ export default async function CostsPage() {
         <Card id="cost-types" title="By cost type" desc="Click a type for its buildings, accounts, vendors and biggest lines. Columns show how it was paid; escrow means the lender paid it from the escrow account.">
           <DataTable rows={rows} rowHref={(r) => detail(String(r.cost_type))} columns={[
             { key: "cost_type", label: "Cost type" }, { key: "total", label: "Total", numeric: true, format: usd }, { key: "operating_cash", label: "Operating cash", numeric: true, format: usd },
-            { key: "escrow", label: "Escrow", numeric: true, format: usd }, { key: "forte_card", label: "Forte card", numeric: true, format: usd },
+            { key: "escrow", label: "Escrow", numeric: true, format: usd }, { key: "mgmt_card", label: "Management card", numeric: true, format: usd },
             { key: "journal", label: "Journal entry", numeric: true, format: usd }, { key: "lines", label: "Lines", numeric: true }]} />
         </Card>
         {loose.length > 0 && (

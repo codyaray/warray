@@ -52,9 +52,11 @@ export async function portfolioData(ids: number[] | null) {
       from gold.pnl_monthly p group by 1),
     gl as (
       select g.property_id,
-        coalesce(sum(g.debit - g.credit) filter (where a.number in ('1710','1711','1721')), 0) gl_basis,
-        coalesce(sum(g.credit - g.debit) filter (where a.number in ('2600','2610')), 0) gl_loan_proceeds
-      from silver.gl_lines g join silver.accounts a using (account_id) where a.number in ('1710','1711','1721','2600','2610') group by 1)
+        coalesce(sum(g.debit - g.credit) filter (where m.role = 'capital_asset'), 0) gl_basis,
+        coalesce(sum(g.credit - g.debit) filter (where m.role = 'loan'), 0) gl_loan_proceeds
+      from silver.gl_lines g join silver.accounts a using (account_id)
+      join app.account_mapping m on m.org_id = a.org_id and m.account_number = a.number
+      where m.role in ('capital_asset', 'loan') group by 1)
     select pr.property_id, pr.property_name name, pr.street, pr.city, pr.state, pr.zip, pr.property_type type, pr.portfolio_name entity,
       pr.unit_count units, pr.sqft, pr.year_built,
       (select count(*)::int from silver.units u where u.property_id = pr.property_id and u.is_occupied) occupied,

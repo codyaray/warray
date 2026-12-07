@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const FIELDS: [string, string][] = [
   ["description", "Transaction description"], ["vendor", "Vendor or payee"], ["account_name", "Account name"],
-  ["account_number", "Account number"], ["expense_group", "AppFolio group"], ["account_class", "Account class"],
+  ["account_number", "Account number"], ["expense_group", "Expense group"], ["account_class", "Account class"],
 ];
 
 export default async function RulesPage() {

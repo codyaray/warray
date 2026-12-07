@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { DataTablePager } from "@/components/DataTablePager";
 import { DataTableSearch } from "@/components/DataTableSearch";
 import { SortableTh } from "@/components/SortableTh";
@@ -14,7 +15,7 @@ import type { SortValue } from "@/lib/hooks/useTableSort";
 // value to sort by, so only data crosses from the server. Rows marked `pinned` (totals) stay at the bottom and are
 // not searched, sorted or paged.
 export interface GridColumn { key: string; label: string; numeric?: boolean }
-export interface GridRow { id?: string; href?: string | null; pinned?: boolean; cells: Record<string, { t: string; s: SortValue }> }
+export interface GridRow { id?: string; href?: string | null; pinned?: boolean; cells: Record<string, { t: string; s: SortValue; n?: ReactNode }> }
 
 const SEARCH_FROM = 10; // show the search box once a table has more rows than this
 
@@ -32,7 +33,7 @@ export function DataGrid({ columns, rows, plain, itemLabel = "rows", searchLabel
       className={`border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${total ? "font-semibold bg-slate-50 dark:bg-slate-800/40" : ""}`}>
       {columns.map((c, ci) => {
         const cell = r.cells[c.key];
-        const text = ci === 0 && r.href ? <Link href={r.href} className="text-plum-600 dark:text-plum-400 hover:underline">{cell?.t}</Link> : cell?.t;
+        const text = ci === 0 && r.href ? <Link href={r.href} className="text-plum-600 dark:text-plum-400 hover:underline">{cell?.t}</Link> : cell?.n ?? cell?.t;
         return <td key={c.key} className={`px-3 py-1.5 ${c.numeric ? "text-right tabular-nums" : "text-left"}`}>{text}</td>;
       })}
     </tr>

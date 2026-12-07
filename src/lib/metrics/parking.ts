@@ -22,12 +22,13 @@ export async function rentableItems(ids: number[] | null) {
     from silver.rentable_items where ${inScope("property_id")} order by property_name, item_type, item_name`, ids);
 }
 
-/** Parking income posted to the ledger (account 4108), by month, over the last 24 months. */
+/** Parking income posted to the ledger (the mapped parking income accounts), by month, over the last 24 months. */
 export async function parkingIncome(ids: number[] | null) {
   return sq<Record<string, string | number | null>>(`
     select to_char(g.month, 'YYYY-MM') as month, sum(g.credit - g.debit)::float as income
     from silver.gl_lines g join silver.accounts a using (account_id)
-    where a.number = '4108' and ${inScope("g.property_id")} and g.month >= date_trunc('month', current_date) - interval '24 months'
+    join app.account_mapping m on m.org_id = a.org_id and m.account_number = a.number
+    where m.role = 'parking_income' and ${inScope("g.property_id")} and g.month >= date_trunc('month', current_date) - interval '24 months'
     group by g.month order by g.month`, ids);
 }
 

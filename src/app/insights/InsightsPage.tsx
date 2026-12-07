@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { can, type Role } from "@/lib/auth/permissions";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
@@ -101,6 +102,7 @@ export default async function InsightsPage({ tab, roles }: { tab: InsightTab; ro
       <div className="page-head"><h1>Insights</h1></div>
       <p className="sub">Patterns worth a look: costs rising against their history, units and buildings that keep generating requests, and repairs that may be a capital job in disguise.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      {money && <MissingAccounts needs={["expense_groups"]} />}
       <Tabs basePath={INSIGHT_BASE} initialTab={tab} key={tab} tabs={INSIGHT_TABS.filter((x) => (x.id === "maintenance" ? upkeep : money)).map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

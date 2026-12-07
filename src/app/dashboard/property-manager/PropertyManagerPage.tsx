@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { can } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
@@ -123,6 +124,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
       <div className="page-head"><h1>Property manager</h1></div>
       <p className="sub">How effectively are we operating our properties? Units only: no tenant names.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["rent_income"]} />
       <Tabs basePath={PM_BASE} initialTab={tab} key={tab} tabs={PM_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

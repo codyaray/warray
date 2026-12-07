@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Callout, Card } from "@/components/ui";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -30,6 +31,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <select name="role" defaultValue="property_manager">{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select></label>
             <div><button type="submit" className="btn">Add</button></div>
           </form>
+        </Card>
+        <Card title="Chart of accounts" desc="Which of your accounts is rent, cash, mortgage and so on, and how expenses are grouped.">
+          <Link href="/settings/accounts" className="card-link">Account mapping →</Link>
         </Card>
         <Card title={`Members (${members.size})`}>
           {members.size === 0 ? <p className="desc">Nobody has been added yet.</p> : (
