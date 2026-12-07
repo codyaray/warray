@@ -8,14 +8,20 @@ import { watchList } from "@/lib/metrics/anomalies";
 import { assetData } from "@/lib/metrics/asset";
 import { cashByProperty, cashSeries } from "@/lib/metrics/cashflow";
 import { fixedCosts } from "@/lib/metrics/pnl";
+import { portfolioData } from "@/lib/metrics/portfolio";
 import { parsePeriod } from "@/lib/period";
+import { actualLadder, position } from "@/lib/returns";
 import { getScope } from "@/lib/scope";
 import { AM_BASE, AM_TABS, type AmTab } from "./tabs";
 
 export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
   const scope = await getScope();
   const t12period = parsePeriod();
-  const [d, cashRows, cashTrend, watch, fixed] = await Promise.all([assetData(scope.ids), cashByProperty(scope.ids), cashSeries(scope.ids), watchList(scope.ids), fixedCosts(scope.ids, t12period)]);
+  const [d, cashRows, cashTrend, watch, fixed, portfolio] = await Promise.all([assetData(scope.ids), cashByProperty(scope.ids), cashSeries(scope.ids), watchList(scope.ids), fixedCosts(scope.ids, t12period), portfolioData(null)]);
+  const pos = position(portfolio.props, scope.ids, portfolio.settings);
+  const returns = actualLadder(pos);
+  // The furthest step that has all its inputs: appreciation and tax savings need assumptions.
+  const [fullest] = returns.filter((r) => r.onEquity !== null).slice(-1);
   const cashOp = cashRows.reduce((t, r) => t + r.operating, 0), cashRes = cashRows.reduce((t, r) => t + r.reserves, 0), cashNeed = cashRows.reduce((t, r) => t + r.monthly_need, 0);
   const last = d.perf[d.perf.length - 1];
   const g = d.gpr.map((r) => ({ month: r.month as string, gpr: r.gpr as number, collected: r.collected as number, pct: pct(r.collected as number, r.gpr as number) }));
@@ -40,6 +46,9 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
   const tCash = <Tile href="/cash?trace=cash#cash-total" label="Cash vs reserves" value={fmt(cashOp, "usd")} note={`Operating cash. Reserves ${fmt(cashRes, "usd")} · covers ${cashNeed > 0 ? (cashOp / cashNeed).toFixed(1) : "n/a"} months of expenses and debt service`}
     status={cashNeed > 0 ? (cashOp / cashNeed >= 3 ? "good" : cashOp / cashNeed >= 1.5 ? "warning" : "serious") : undefined} />;
 
+  const tCoc = <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash-on-cash, T12" value={fmt(returns[0].onInvested, "pct")} note={`Cash flow after debt service ÷ cash invested. On equity today: ${fmt(returns[0].onEquity, "pct")}`} />;
+  const tRoe = <Tile href={`/portfolio/returns?trace=totalReturn#return-${fullest?.key ?? "cash"}`} label="Total return on equity, T12" value={fmt(fullest?.onEquity, "pct")} note={fullest ? `${fullest.label}. Estimate` : pos.problem ?? "No equity estimate"} />;
+
   const cGpr = (
     <Card href="/ledger" hrefLabel="Rent ledger" title="Rent collected as % of gross potential rent" desc="Potential = market rent of every unit in the portfolio that month, vacant or not. Market rent is today's rent applied to history.">
       <Chart data={g} x="month" fmt="pct" series={[{ key: "pct", label: "Collected ÷ potential", kind: "line" }]} domain={[0, 110]} />
@@ -57,7 +66,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
   const panels = {
     overview: (
       <>
-        <div className="tiles">{tGpr}{tNoi}{tOpex}{tDscr}{tCf}{tCash}</div>
+        <div className="tiles">{tGpr}{tNoi}{tOpex}{tDscr}{tCf}{tCash}{tCoc}{tRoe}</div>
         <div className="cards" style={{ marginTop: 8 }}>{cGpr}{cNoi}<FixedCostsCard rows={fixed.rows} lastTax={fixed.lastTax} periodLabel={t12period.label} units={d.units} /><WatchList items={watch} /></div>
         {distortion}
         <p className="more">More on the other tabs: income detail, debt and cash flow, budget variance, and the property comparison.</p>
@@ -89,7 +98,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
     debt: (
       <>
         <div className="tiles">
-          {tDscr}{tCf}{tCash}
+          {tDscr}{tCf}{tCash}{tCoc}{tRoe}
           <Tile href="/portfolio/debt" label="Next loan maturity" value={nextLoan ? nextLoan.maturity_date : "n/a"} note={nextLoan ? `${nextLoan.months_left} months · ${Number(nextLoan.interest_rate)}% · ${d.loans.length} loans` : undefined} bench="capRate" />
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
@@ -108,7 +117,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
               { key: "maturity_date", label: "Matures" }, { key: "months_left", label: "Months left", numeric: true }]} />
           </Card>
         </div>
-        <Callout><b>Not yet available.</b> Loan balances, valuation and equity, and acquisition underwriting vs actual need data AppFolio does not provide.</Callout>
+        <Callout><b>Not yet available.</b> Acquisition underwriting vs actual needs data AppFolio does not provide. Value and equity are estimates: see Portfolio, Value &amp; returns.</Callout>
       </>
     ),
     budget: scope.isAll ? (

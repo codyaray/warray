@@ -4,7 +4,7 @@ import { inScope, sq } from "@/lib/scope";
 // Valuation, returns, debt and tax-program screens. Everything here is an ESTIMATE built from the ledger plus the
 // few inputs AppFolio cannot supply (app.property_inputs, app.settings). Each figure says which it is.
 
-export type Settings = { cap_rate_low: number; cap_rate_high: number; target_ltv: number; target_dscr: number; market_rate: number | null };
+export type Settings = { cap_rate_low: number; cap_rate_high: number; target_ltv: number; target_dscr: number; market_rate: number | null; appreciation_rate: number | null; land_share: number | null; tax_rate: number | null };
 
 export type PropertyView = {
   property_id: number; name: string; street: string; city: string; state: string; zip: string; type: string; entity: string | null;
@@ -12,6 +12,7 @@ export type PropertyView = {
   // inputs (null = not entered)
   acquired_on: string | null; purchase_price: number | null; cap_rate: number | null; appraised_value: number | null; appraised_on: string | null;
   loan_balance: number | null; loan_balance_as_of: string | null; loan_type: string | null; prepay_ends_on: string | null; prepay_terms: string | null; market_rate: number | null; notes: string | null;
+  cash_invested: number | null; annual_depreciation: number | null;
   // from the ledger
   noi_t12: number; noi_run: number; rev_t12: number; opex_t12: number; interest_t12: number; principal_t12: number; dist_t12: number;
   tax_t3: number; tax_est_annual: number; contributions: number; distributions: number; gl_basis: number; gl_loan_proceeds: number; avg_rent: number | null;
@@ -19,13 +20,13 @@ export type PropertyView = {
   lender: string | null; rate: number | null; maturity: string | null;
   // estimates
   stab_noi: number; debt_service: number; value_low: number; value_mid: number; value_high: number; value_basis: string;
-  equity_mid: number | null; ltv: number | null; dscr: number | null; cash_on_cash: number | null; roe: number | null; multiple: number | null; basis_used: number | null;
+  ltv: number | null; dscr: number | null; basis_used: number | null;
 };
 
 export async function loadSettings(): Promise<Settings> {
   const rows = await query<{ key: string; value: number | null }>("select key, value from app.settings");
   const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { cap_rate_low: m.cap_rate_low ?? 6, cap_rate_high: m.cap_rate_high ?? 6.8, target_ltv: m.target_ltv ?? 75, target_dscr: m.target_dscr ?? 1.25, market_rate: m.market_rate ?? null };
+  return { cap_rate_low: m.cap_rate_low ?? 6, cap_rate_high: m.cap_rate_high ?? 6.8, target_ltv: m.target_ltv ?? 75, target_dscr: m.target_dscr ?? 1.25, market_rate: m.market_rate ?? null, appreciation_rate: m.appreciation_rate ?? null, land_share: m.land_share ?? null, tax_rate: m.tax_rate ?? null };
 }
 
 export async function portfolioData(ids: number[] | null) {
@@ -59,7 +60,7 @@ export async function portfolioData(ids: number[] | null) {
       (select count(*)::int from silver.units u where u.property_id = pr.property_id and u.is_occupied) occupied,
       (select round(avg(u.rent)) from silver.units u where u.property_id = pr.property_id and u.is_occupied) avg_rent,
       i.acquired_on::text, i.purchase_price, i.cap_rate, i.appraised_value, i.appraised_on::text, i.loan_balance, i.loan_balance_as_of::text,
-      i.loan_type, i.prepay_ends_on::text, i.prepay_terms, i.market_rate, i.notes,
+      i.loan_type, i.prepay_ends_on::text, i.prepay_terms, i.market_rate, i.notes, i.cash_invested, i.annual_depreciation,
       coalesce(f.noi_t12, 0) noi_t12, coalesce(f.noi_run, 0) noi_run, coalesce(f.rev_t12, 0) rev_t12, coalesce(f.opex_t12, 0) opex_t12,
       coalesce(f.interest_t12, 0) interest_t12, coalesce(f.principal_t12, 0) principal_t12, coalesce(f.dist_t12, 0) dist_t12,
       coalesce(f.tax_t3, 0) tax_t3, coalesce(f.tax_est_annual, 0) tax_est_annual, coalesce(f.contributions, 0) contributions, coalesce(f.distributions, 0) distributions,
@@ -83,16 +84,11 @@ export async function portfolioData(ids: number[] | null) {
     const value_mid = b.appraised_value ?? estMid;
     const basis = b.appraised_value ? `appraisal${b.appraised_on ? ` (${b.appraised_on.slice(0, 10)})` : ""}` : b.cap_rate ? `${b.cap_rate}% cap rate (yours)` : `${settings.cap_rate_low}–${settings.cap_rate_high}% cap range`;
     const debt_service = b.interest_t12 + b.principal_t12;
-    const equity = b.loan_balance !== null ? value_mid - b.loan_balance : null;
-    const cfads = b.noi_t12 - debt_service;
     const basisUsed = b.purchase_price ?? (b.gl_basis > 0 ? b.gl_basis : null);
     return {
       ...b, stab_noi: stab, debt_service, value_low: b.appraised_value ?? value_low, value_mid, value_high: b.appraised_value ?? value_high, value_basis: basis,
-      equity_mid: equity, ltv: b.loan_balance !== null && value_mid > 0 ? (100 * b.loan_balance) / value_mid : null,
+      ltv: b.loan_balance !== null && value_mid > 0 ? (100 * b.loan_balance) / value_mid : null,
       dscr: debt_service > 0 ? stab / debt_service : null,
-      cash_on_cash: b.contributions > 0 ? (100 * cfads) / b.contributions : null,
-      roe: equity !== null && equity > 0 ? (100 * (stab - b.interest_t12)) / equity : null,
-      multiple: equity !== null && b.contributions > 0 ? (b.distributions + equity) / b.contributions : null,
       basis_used: basisUsed,
     };
   });
@@ -111,7 +107,7 @@ export type EntityView = {
   value_low: number; value_mid: number; value_high: number; value_basis: string;
   loan_balance: number | null; balance_source: "entered" | "implied from interest paid" | null;
   prepay_ends_on: string | null; market_rate: number | null;
-  ltv: number | null; dscr: number | null; equity: number | null; cash_on_cash: number | null; roe: number | null; multiple: number | null;
+  ltv: number | null; dscr: number | null;
 };
 
 /** Debt is held by the owner entity (one loan can cover several buildings), so debt measures are rolled up to the entity. */
@@ -128,19 +124,14 @@ export function entityRollups(props: PropertyView[]): EntityView[] {
     if (entered.length) { balance = entered.reduce((t, p) => t + (p.loan_balance as number), 0); source = "entered"; }
     else if (rate && interest > 0) { balance = interest / (rate / 100); source = "implied from interest paid"; }
     const value_mid = sum((p) => p.value_mid), stab = sum((p) => p.stab_noi), ds = sum((p) => p.debt_service);
-    const equity = balance !== null ? value_mid - balance : null;
     const contributions = sum((p) => p.contributions), distributions = sum((p) => p.distributions);
-    const cfads = sum((p) => p.noi_t12) - ds;
     return {
       entity, buildings: ps.length, units: sum((p) => p.units), occupied: sum((p) => p.occupied), lender: loanP?.lender ?? null, rate, maturity: loanP?.maturity ?? null,
       stab_noi: stab, debt_service: ds, noi_t12: sum((p) => p.noi_t12), interest_t12: interest, contributions, distributions,
       value_low: sum((p) => p.value_low), value_mid, value_high: sum((p) => p.value_high), value_basis: ps[0].value_basis,
       loan_balance: balance, balance_source: source,
       prepay_ends_on: ps.map((p) => p.prepay_ends_on).find((v) => v) ?? null, market_rate: ps.map((p) => p.market_rate).find((v) => v !== null) ?? null,
-      ltv: balance !== null && value_mid > 0 ? (100 * balance) / value_mid : null, dscr: ds > 0 ? stab / ds : null, equity,
-      cash_on_cash: contributions > 0 ? (100 * cfads) / contributions : null,
-      roe: equity !== null && equity > 0 ? (100 * (stab - interest)) / equity : null,
-      multiple: equity !== null && contributions > 0 ? (distributions + equity) / contributions : null,
+      ltv: balance !== null && value_mid > 0 ? (100 * balance) / value_mid : null, dscr: ds > 0 ? stab / ds : null,
     };
   });
 }

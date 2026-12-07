@@ -5,6 +5,7 @@ import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { BENCH } from "@/lib/benchmarks";
 import { fmt } from "@/lib/format";
 import { ahsapScreen, entityRollups, portfolioData, refiScreen } from "@/lib/metrics/portfolio";
+import { actualLadder, position, runRateLadder } from "@/lib/returns";
 import { getScope } from "@/lib/scope";
 
 export const PORTFOLIO_BASE = "/portfolio";
@@ -20,17 +21,37 @@ const usd = (v: number | null) => (v === null ? "—" : fmt(v, "usd"));
 const pctf = (v: number | null) => (v === null ? "—" : fmt(v, "pct"));
 const dash = (v: string | null) => v?.slice(0, 10) ?? "—";
 
+const entities0 = (props: { entity: string | null; name: string }[]) => [...new Set(props.map((p) => p.entity ?? p.name))];
+
 export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
   const scope = await getScope();
-  const { props, settings } = await portfolioData(scope.ids);
+  // Every property is loaded so a loan shared with buildings outside the scope can still be split.
+  const { props: all, settings } = await portfolioData(null);
+  const props = scope.ids === null ? all : all.filter((p) => scope.ids!.includes(p.property_id));
+  const pos = position(all, scope.ids, settings);
+  const actual = actualLadder(pos), run = runRateLadder(pos);
+  const returnRows = actual.map((s, i) => ({ key: s.key, label: s.label, amount: s.amount, onEquity: s.onEquity, onInvested: s.onInvested, runAmount: run[i].amount, runOnEquity: run[i].onEquity }));
+  const missingReturnInputs = [
+    pos.appreciation === null && settings.appreciation_rate === null && "an appreciation rate",
+    pos.taxSavings === null && "a tax rate, plus each building's annual depreciation (or purchase price and the land share)",
+  ].filter(Boolean);
+  const returnsByEntity = entities0(props).map((e) => {
+    const ids = props.filter((p) => (p.entity ?? p.name) === e).map((p) => p.property_id);
+    const x = position(all, ids, settings);
+    const [cash, paydown, appreciation, tax] = actualLadder(x);
+    return {
+      entity: e, value: x.value, debt: x.debt, equity: x.equity, invested: x.invested, coc: cash.onInvested, yield: cash.onEquity, paydown: paydown.onEquity, appreciation: appreciation.onEquity, tax: tax.onEquity,
+      multiple: x.equity !== null && x.invested ? (x.distributionsToDate + x.equity) / x.invested : null,
+    };
+  });
   const entities = entityRollups(props);
   const refi = refiScreen(entities, settings);
   const ahsap = ahsapScreen(props);
   const sum = (f: (p: (typeof props)[number]) => number | null) => props.reduce((s, p) => s + (f(p) ?? 0), 0);
   const missingInputs = props.filter((p) => p.loan_balance === null || p.purchase_price === null).length;
   const valueMid = sum((p) => p.value_mid), valueLow = sum((p) => p.value_low), valueHigh = sum((p) => p.value_high);
-  const debt = entities.reduce((t, e) => t + (e.loan_balance ?? 0), 0);
-  const debtKnown = entities.every((e) => e.loan_balance !== null || e.lender === null);
+  const debt = pos.debt ?? 0;
+  const debtKnown = pos.debt !== null;
   const impliedDebt = entities.some((e) => e.balance_source === "implied from interest paid");
   const inputsNote = (
     <Callout><b>{missingInputs ? `${missingInputs} of ${props.length} buildings are missing a loan balance or purchase price.` : "Inputs entered for every building."}</b> Value is estimated from the last three months of income, annualised, less property tax not yet posted, at a {settings.cap_rate_low}–{settings.cap_rate_high}% cap rate (Chicago-area range, <Link href={BENCH.capRate.url}>source</Link>). Enter balances, purchase prices, appraisals and prepayment dates on the <Link href="/inputs">Inputs</Link> page to firm it up.</Callout>
@@ -79,23 +100,37 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
       <>
         <div className="tiles">
           <Tile href="/portfolio" label="Estimated value" value={usd(valueMid)} note={`${usd(valueLow)} to ${usd(valueHigh)}`} bench="capRate" />
-          <Tile href="/portfolio/returns" label="Estimated equity" value={debtKnown ? usd(valueMid - debt) : "Needs loan balances"} note={impliedDebt ? "Debt estimated from interest paid" : undefined} />
-          <Tile href="/dashboard/accountant/capital" label="Equity contributed" value={usd(sum((p) => p.contributions))} note={`Distributions to date ${usd(sum((p) => p.distributions))}`} />
-          <Tile href="/cash-flow" label="Cash-on-cash, last 12 months" value={pctf(sum((p) => p.contributions) ? (100 * sum((p) => p.noi_t12 - p.debt_service)) / sum((p) => p.contributions) : null)} note="Cash flow after debt service ÷ equity contributed" />
+          <Tile href="/portfolio/returns" label="Estimated equity" value={usd(pos.equity)} note={pos.problem ?? (impliedDebt ? "Value less debt estimated from interest paid" : "Value less loan balances")} />
+          <Tile href="/inputs" label="Cash invested" value={usd(pos.invested)} note={`Ledger contributions unless entered. Distributions to date ${usd(pos.distributionsToDate)}`} />
+          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash-on-cash, last 12 months" value={pctf(actual[0].onInvested)} note="Cash flow after debt service ÷ cash invested" />
+          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash yield on equity, last 12 months" value={pctf(actual[0].onEquity)} note="Cash flow after debt service ÷ estimated equity today" />
+        </div>
+        <div className="cards" style={{ marginTop: 8 }}>
+          <Card title="Total return on equity" desc={`One year of return, adding one source on each row. Run-rate uses stabilised NOI with the last 12 months of debt payments. Appreciation is an assumption (${settings.appreciation_rate === null ? "not entered" : `${settings.appreciation_rate}% of value a year`}). Depreciation counts as the income tax it saves (${settings.tax_rate === null ? "no tax rate entered" : `${settings.tax_rate}% rate`}), not as the whole deduction.`}>
+            <div className="wide">
+              <DataTable plain rows={returnRows} rowId={(r) => `return-${r.key}`} columns={[
+                { key: "label", label: "Return counts" }, { key: "amount", label: "Last 12 months", numeric: true, format: usd }, { key: "onEquity", label: "On equity today", numeric: true, format: pctf },
+                { key: "onInvested", label: "On cash invested", numeric: true, format: pctf }, { key: "runAmount", label: "Run-rate / yr", numeric: true, format: usd }, { key: "runOnEquity", label: "Run-rate on equity", numeric: true, format: pctf }]} />
+            </div>
+            {pos.problem && <p className="desc">{pos.problem}</p>}
+            {missingReturnInputs.length > 0 && <p className="desc">Blank rows need {missingReturnInputs.join(" and ")} on the <Link href="/inputs">Inputs</Link> page.</p>}
+            {pos.principal === 0 && pos.interest > 0 && <p className="desc">No loan principal is posted in the last 12 months, so paydown adds nothing. Check whether the loan is interest-only or the whole payment is booked as interest.</p>}
+          </Card>
+        </div>
+        <div className="cards" style={{ marginTop: 8 }}>
+          <Card title="Returns by owner entity, last 12 months" desc="Each percentage after cash yield adds one more source, as in the table above, over estimated equity today. Equity multiple = (distributions to date + estimated equity) ÷ cash invested. Debt is per entity because loans are shared.">
+            <div className="wide">
+              <DataTable rows={returnsByEntity} rowHref={() => "/inputs"} columns={[
+                { key: "entity", label: "Entity" }, { key: "value", label: "Est. value", numeric: true, format: usd }, { key: "debt", label: "Debt", numeric: true, format: usd }, { key: "equity", label: "Est. equity", numeric: true, format: usd },
+                { key: "invested", label: "Cash invested", numeric: true, format: usd }, { key: "coc", label: "Cash-on-cash", numeric: true, format: pctf }, { key: "yield", label: "Cash yield", numeric: true, format: pctf },
+                { key: "paydown", label: "+ Paydown", numeric: true, format: pctf }, { key: "appreciation", label: "+ Appreciation", numeric: true, format: pctf }, { key: "tax", label: "+ Tax savings", numeric: true, format: pctf },
+                { key: "multiple", label: "Equity multiple", numeric: true, format: (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}x`) }]} />
+            </div>
+          </Card>
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Estimated value by building" desc="Stabilised NOI ÷ cap rate, low and high of the range (or your appraisal).">
             <Chart data={props.map((p) => ({ name: p.name, low: Math.round(p.value_low), high: Math.round(p.value_high) }))} x="name" xKind="text" fmt="usd" series={[{ key: "low", label: `At ${settings.cap_rate_high}% cap`, kind: "bar" }, { key: "high", label: `At ${settings.cap_rate_low}% cap`, kind: "bar", color: 1 }]} />
-          </Card>
-          <Card title="Return on equity and value by owner entity" desc="ROE = (stabilised NOI − interest) ÷ estimated equity. Equity multiple = (distributions to date + estimated equity) ÷ equity contributed. Cash-on-cash = last 12 months cash flow after debt service ÷ equity contributed. Debt is per entity because loans are shared.">
-            <div className="wide">
-              <DataTable rows={entities} rowHref={() => "/inputs"} columns={[
-                { key: "entity", label: "Entity" }, { key: "contributions", label: "Equity in", numeric: true, format: usd }, { key: "distributions", label: "Distributions", numeric: true, format: usd },
-                { key: "stab_noi", label: "Stabilised NOI", numeric: true, format: usd }, { key: "value_mid", label: "Est. value", numeric: true, format: usd },
-                { key: "loan_balance", label: "Loan balance", numeric: true, format: usd }, { key: "equity", label: "Est. equity", numeric: true, format: usd },
-                { key: "cash_on_cash", label: "Cash-on-cash", numeric: true, format: pctf }, { key: "roe", label: "ROE (est.)", numeric: true, format: pctf },
-                { key: "multiple", label: "Equity multiple", numeric: true, format: (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}x`) }]} />
-            </div>
           </Card>
         </div>
         {inputsNote}

@@ -14,12 +14,12 @@ const F = ({ id, name, label, value, type = "text", step, hint }: { id: number; 
 
 export default async function InputsPage() {
   const { props, settings } = await portfolioData(null);
-  const SHOWN = ["cap_rate_low", "cap_rate_high", "target_ltv", "target_dscr", "market_rate"];
+  const SHOWN = ["cap_rate_low", "cap_rate_high", "target_ltv", "target_dscr", "market_rate", "appreciation_rate", "land_share", "tax_rate"];
   const thresholds = (await query<{ key: string; value: number | null; note: string | null }>("select key, value, note from app.settings order by key")).filter((r) => !SHOWN.includes(r.key));
   return (
     <>
       <div className="page-head"><h1>Inputs</h1></div>
-      <p className="sub">What AppFolio cannot tell us. These feed valuation, returns, loan-to-value and the refinance screen. Leave a field blank if you do not know it: the pages say what is missing instead of guessing.</p>
+      <p className="sub">What AppFolio cannot tell us. These feed valuation, returns on equity, loan-to-value and the refinance screen. Leave a field blank if you do not know it: the pages say what is missing instead of guessing.</p>
       <form action={saveInputs}>
         <input type="hidden" name="ids" value={props.map((p) => p.property_id).join(",")} />
         <Card title="Assumptions" desc="Starting values come from published benchmarks. Change them to your own.">
@@ -29,6 +29,9 @@ export default async function InputsPage() {
             <label className="field"><span>Target loan-to-value (%)</span><input name="setting__target_ltv" defaultValue={settings.target_ltv} /></label>
             <label className="field"><span>Target DSCR (×)</span><input name="setting__target_dscr" defaultValue={settings.target_dscr} /></label>
             <label className="field"><span>Today&apos;s refinance rate (%)</span><input name="setting__market_rate" defaultValue={settings.market_rate ?? ""} placeholder="e.g. a lender quote" /></label>
+            <label className="field"><span>Assumed appreciation (% a year)</span><input name="setting__appreciation_rate" defaultValue={settings.appreciation_rate ?? ""} placeholder="blank = left out of returns" /></label>
+            <label className="field"><span>Land share of purchase price (%)</span><input name="setting__land_share" defaultValue={settings.land_share ?? ""} placeholder="from the tax bill or accountant" /></label>
+            <label className="field"><span>Owners&apos; marginal tax rate (%)</span><input name="setting__tax_rate" defaultValue={settings.tax_rate ?? ""} placeholder="blank = left out of returns" /></label>
           </div>
         </Card>
         <div style={{ marginTop: 8 }}>
@@ -46,6 +49,8 @@ export default async function InputsPage() {
               <div className="form-grid">
                 <F id={p.property_id} name="acquired_on" label="Acquired on" type="date" value={p.acquired_on?.slice(0, 10) ?? null} />
                 <F id={p.property_id} name="purchase_price" label="Purchase price ($)" value={p.purchase_price} hint={p.gl_basis > 0 ? `Ledger shows ${Math.round(p.gl_basis).toLocaleString("en-US")} of building cost` : undefined} />
+                <F id={p.property_id} name="cash_invested" label="Cash invested by owners ($)" value={p.cash_invested} hint={p.contributions > 0 ? `blank = ledger contributions, ${Math.round(p.contributions).toLocaleString("en-US")}` : "down payment, closing and capital"} />
+                <F id={p.property_id} name="annual_depreciation" label="Annual depreciation ($)" value={p.annual_depreciation} hint="from the tax return; blank = estimate" />
                 <F id={p.property_id} name="appraised_value" label="Appraised or broker value ($)" value={p.appraised_value} />
                 <F id={p.property_id} name="appraised_on" label="Valued on" type="date" value={p.appraised_on?.slice(0, 10) ?? null} />
                 <F id={p.property_id} name="cap_rate" label="Cap rate for this building (%)" value={p.cap_rate} hint="blank = default range" />

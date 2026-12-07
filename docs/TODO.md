@@ -15,7 +15,12 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Suggested jobs are grouped by month, so a job that spans two months shows twice; merge them.
 - Parking: compare listed rent of rented items with ledger account 4108 each month.
 
+- Returns: depreciation is straight-line on the purchase price (no later capital additions, cost segregation or bonus depreciation) unless the annual figure is entered; after-sale returns (selling costs, recapture, IRR) are not computed.
+- Returns: equity is today's even when Cash flow shows a past period; keeping a history of values and balances would allow return on average equity and measured appreciation.
+- One loan shows interest but no principal in the last 12 months; confirm whether it is interest-only or booked wholly as interest.
+
 ## UI
+- The Portfolio schedule links to `/portfolio/sreo.csv`, which has no route; build it or remove the link.
 - Apply the global period picker to the dashboards, ledger and Jobs; only the cash, P&L and cash-flow pages use it now.
 - Custom date range in the period picker (it offers ranges, years and single months). Needs a new period id in `parsePeriod` and two date inputs in the popover.
 - The header scope picker does nothing while the address has `?e=` (a drill-down). Remove the parameter on pick, as `PeriodPicker` does for `?period=`.

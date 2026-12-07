@@ -2,24 +2,35 @@ import { Chart } from "@/components/Chart";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { cashFlowByProperty, cashFlowMonthly } from "@/lib/metrics/cashflow";
+import { portfolioData } from "@/lib/metrics/portfolio";
 import { getPeriod } from "@/lib/period-server";
+import { position, returnOn } from "@/lib/returns";
 import { getScope } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
 const usd = (v: number) => fmt(v, "usd");
+const pctf = (v: number | null) => (v === null ? "—" : fmt(v, "pct"));
 
 export default async function CashFlowPage({ searchParams }: { searchParams: Promise<{ e?: string; period?: string }> }) {
   const sp = await searchParams;
   const scope = await getScope(sp.e);
   const isEntity = !!sp.e && !scope.isAll;
   const period = await getPeriod(sp.period);
-  const [monthly, byProperty] = await Promise.all([cashFlowMonthly(scope.ids), cashFlowByProperty(scope.ids, period)]);
+  const [monthly, byProperty, { props, settings }] = await Promise.all([cashFlowMonthly(scope.ids), cashFlowByProperty(scope.ids, period), portfolioData(null)]);
   const inPeriod = monthly.filter((r) => `${r.month}-01` >= period.from && `${r.month}-01` < period.to);
   const sumOf = (rows: typeof monthly, k: string) => rows.reduce((s, r) => s + ((r[k] as number) ?? 0), 0);
   const noi = sumOf(inPeriod, "noi"), debt = sumOf(inPeriod, "interest") + sumOf(inPeriod, "principal");
   const cfads = noi - debt, dist = sumOf(inPeriod, "distributions"), contrib = sumOf(inPeriod, "contributions");
   const net = cfads - dist;
+  // Returns are yearly rates: a shorter period is scaled up. Equity and cash invested are as of today.
+  const yearly = (v: number) => (v * 12) / period.months;
+  const pos = position(props, scope.ids, settings);
+  const annualised = period.months === 12 ? "" : ", annualised";
+  const propertyRows = byProperty.map((r) => {
+    const x = position(props, [Number(r.id.slice(2))], settings);
+    return { ...r, coc: returnOn(yearly(r.cfads), x.invested), yield: returnOn(yearly(r.cfads), x.equity) };
+  });
   const pnlBase = `/pnl?${new URLSearchParams({ ...(sp.e ? { e: sp.e } : {}), ...(sp.period ? { period: sp.period } : {}) })}`;
   const at = (id: string, trace: string) => `/pnl?${new URLSearchParams({ ...(sp.e ? { e: sp.e } : {}), ...(sp.period ? { period: sp.period } : {}), trace }).toString()}#${id}`;
   const link = (over: Record<string, string | undefined>) => {
@@ -40,6 +51,11 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
         <Tile href={at("line-distributions", "distributions")} label="Owner distributions" value={usd(dist)} note={`Contributions in the period: ${usd(contrib)}`} />
         <Tile href={at("line-cfdist", "cfdist")} label="Cash flow after distributions" value={usd(net)} status={net >= 0 ? "good" : "warning"} note="What is left after debt service and distributions" />
       </div>
+      <div className="tiles" style={{ marginTop: 8 }}>
+        <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Cash-on-cash${annualised}`} value={pctf(returnOn(yearly(cfads), pos.invested))} note={pos.invested === null ? pos.problem ?? "Enter cash invested on the Inputs page" : `Cash flow after debt service ÷ ${usd(pos.invested)} cash invested`} />
+        <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Cash yield on equity${annualised}`} value={pctf(returnOn(yearly(cfads), pos.equity))} note={pos.equity === null ? pos.problem ?? "No equity estimate" : `Cash flow after debt service ÷ ${usd(pos.equity)} estimated equity today`} />
+        <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Distribution yield${annualised}`} value={pctf(returnOn(yearly(dist), pos.invested))} note="Owner distributions ÷ cash invested" />
+      </div>
 
       <div className="cards" style={{ marginTop: 8 }}>
         <Card title="Cash flow by month" desc="Bars: cash flow after debt service. Lines: owner distributions and what is left after them. Click a month for its P&L.">
@@ -49,11 +65,14 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
         <Card title="From NOI to cash left" desc="Each step, by month.">
           <Chart data={monthly} x="month" fmt="usd" series={[{ key: "noi", label: "NOI", kind: "line" }, { key: "interest", label: "Interest", kind: "line", color: 1 }, { key: "principal", label: "Principal", kind: "line", color: 2 }]} />
         </Card>
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
         <Card title={isEntity ? "This building" : "By property"} desc={isEntity ? undefined : "Click a property to see its own cash flow."}>
-          <DataTable rows={byProperty} rowHref={isEntity ? undefined : (r) => link({ e: r.id as string })} columns={[
+          <DataTable rows={propertyRows} rowHref={isEntity ? undefined : (r) => link({ e: r.id as string })} columns={[
             { key: "name", label: "Property" }, { key: "noi", label: "NOI", numeric: true, format: usd }, { key: "debt_service", label: "Debt service", numeric: true, format: usd },
             { key: "cfads", label: "After debt service", numeric: true, format: usd }, { key: "distributions", label: "Distributions", numeric: true, format: usd },
-            { key: "net", label: "After distributions", numeric: true, format: usd }]} />
+            { key: "net", label: "After distributions", numeric: true, format: usd },
+            { key: "coc", label: "Cash-on-cash", numeric: true, format: pctf }, { key: "yield", label: "Cash yield on equity", numeric: true, format: pctf }]} />
         </Card>
       </div>
       <Callout><b>Definition.</b> Cash flow after distributions = NOI − mortgage interest − mortgage principal − owner distributions. Owner contributions are shown separately and not added back. Capital spending that AppFolio books to the balance sheet (building and construction accounts) is outside these numbers. Property tax is posted only through 2025-12, and the 2025 renovation spend sits in operating expense, so earlier periods are lower than a normalised view would show.</Callout>

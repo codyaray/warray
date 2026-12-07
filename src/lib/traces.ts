@@ -23,5 +23,9 @@ export const TRACES: Record<string, Trace> = {
   cfdist: { title: "Cash flow after distributions", result: "line-cfdist", steps: [
     { id: "line-noi", text: "Start with NOI" }, { id: "line-debt", text: "Subtract mortgage interest and principal" }, { id: "line-cfads", text: "That is cash flow after debt service" },
     { id: "line-distributions", text: "Subtract what was paid out to owners" }, { id: "line-cfdist", text: "What is left: cash flow after distributions" }] },
+  cashOnCash: { title: "Cash return", result: "return-cash", steps: [{ id: "return-cash", text: "Cash flow after debt service, over equity today and over cash invested" }] },
+  totalReturn: { title: "Total return on equity", result: "return-tax", steps: [
+    { id: "return-cash", text: "Cash flow after debt service" }, { id: "return-paydown", text: "Plus principal paid off the loans" }, { id: "return-appreciation", text: "Plus assumed appreciation" },
+    { id: "return-tax", text: "Plus income tax saved by depreciation" }] },
   cash: { title: "Cash on hand", result: "cash-total", steps: [{ id: "cash-total", text: "Operating cash, the reserve AppFolio requires, and lender escrow across the buildings shown below" }] },
 };

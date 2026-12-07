@@ -58,10 +58,30 @@ Listed with source and confidence in `src/lib/benchmarks.ts`. Metrics with no cr
 - **Portfolio** (`/portfolio`): schedule of real estate owned (also as CSV), value and returns, debt and refinancing, and an AHSAP screen. Everything is an estimate built from the ledger plus hand-entered inputs (`/inputs`, table `app.property_inputs`, defaults in `app.settings`).
   - *Stabilised NOI* = last three closed months × 4, less property tax not yet posted (last year's tax minus the tax in those months × 4).
   - *Value* = stabilised NOI ÷ cap rate, at the low and high of the range (default 6.0–6.8%, Chicago-area), or the appraisal if entered.
-  - *Debt is held by the owner entity*, so DSCR, LTV and ROE are per entity. Where no loan balance is entered, balance = interest paid over 12 months ÷ the loan rate, labelled "implied".
-  - *ROE* = (stabilised NOI − interest) ÷ (value − loan balance). *Equity multiple* = (distributions to date + estimated equity) ÷ equity contributed. *Cash-on-cash* = last-12-month cash flow after debt service ÷ equity contributed.
+  - *Debt is held by the owner entity*, so DSCR, LTV and returns are per entity. Where no loan balance is entered, balance = interest paid over 12 months ÷ the loan rate, labelled "implied".
   - *Refinance screen*: max loan = lower of target LTV × value and the loan at target DSCR on a 30-year amortisation at today's rate; needs the prepayment end date and a refinance rate from the Inputs page.
   - *AHSAP* (Cook County Assessor): 7+ unit multifamily, new construction or substantial rehab (the Assessor has said on or after 1 Jan 2015), rent and income limits from HUD AMI, applications before 5 September. The screen checks size and recent rehab spend only; the rent and income test needs IHDA limits.
+
+## Returns on equity
+
+All in `src/lib/returns.ts`; shown on Portfolio › Value & returns, Cash flow and Asset manager. A year of return from the last 12 closed months; Cash flow scales a shorter period to a year.
+
+| Term | Definition |
+|---|---|
+| Equity today | Estimated value (mid) − loan balance (entered, else implied). |
+| Cash invested | Per building: the Inputs value, else owner contributions in the ledger. The ledger starts when AppFolio did, so enter it if money went in before that. |
+| Cash | NOI − mortgage interest − principal. |
+| + Loan paydown | Adds principal posted to the ledger. |
+| + Appreciation | Adds value × `appreciation_rate`. An assumption, not a measurement. |
+| + Depreciation tax savings | Adds annual depreciation × `tax_rate`. Depreciation = the Inputs value, else purchase price × (1 − `land_share`) ÷ 27.5 years. Assumes the owners can use the deduction; ignores recapture on sale. |
+| Cash-on-cash | Cash ÷ cash invested. |
+| Cash yield on equity | Cash ÷ equity today. |
+| Distribution yield | Owner distributions ÷ cash invested. |
+| Equity multiple | (Distributions to date + equity today) ÷ cash invested. |
+| Run-rate | Same, with stabilised NOI in place of the last 12 months' NOI. |
+
+- **Missing inputs** leave that step and every later one blank.
+- **Shared loans:** a selection with only some of an entity's buildings gets the balance in proportion to interest paid. If payments are not booked on every building, equity and returns are blank.
 
 ## Landing on a number (the trace guide)
 
