@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The standard GitHub setup: branch protection and repository settings, applied from git instead of clicked in
-// Settings. Shared by every project: edit it in claude-rules.
+// Settings. Shared by every project: edit it in dev-kit.
 //
 //   node scripts/github-config.ts diff   show what a push would change (read-only)
 //   node scripts/github-config.ts push   apply it (needs `gh auth login` as a repo admin)

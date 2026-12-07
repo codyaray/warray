@@ -1,5 +1,5 @@
 {
-  "source": "~/git/codyaray/claude-rules",
+  "source": "~/git/codyaray/dev-kit",
   "rules": [
     "ship-via-pr",
     "branch-hygiene",
@@ -11,6 +11,7 @@
     "subagent-models",
     "github-cli",
     "pr-feedback",
+    "new-env-var",
     "avoid-shell-complexity"
   ],
   "bundles": ["postgres", "hub-ui"],

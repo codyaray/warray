@@ -1,6 +1,6 @@
 name: Auto-merge
 
-# Shared by every project: edit it in claude-rules, not here.
+# Shared by every project: edit it in dev-kit, not here.
 # Turns on GitHub's auto-merge for every new pull request, so it merges by itself once the required checks pass.
 #
 # It does nothing unless the base branch has required checks (see scripts/github-config.ts): without them
@@ -10,7 +10,8 @@ name: Auto-merge
 # Enables it with the GH_TOKEN_AUTO_MERGE secret (a fine-grained personal token with Contents and Pull requests write),
 # not the built-in GITHUB_TOKEN: a merge made by GITHUB_TOKEN doesn't trigger the push runs on main. There is no
 # fallback, so a missing or expired token fails where it can be seen. Dependabot runs read Dependabot secrets, so it
-# has to be set there too.
+# has to be set there too
+# (`node scripts/env-sync.ts github` does both).
 #
 # Skipped for drafts, forks and authors without write access: the merge is made with the owner's token. Dependabot
 # gets it only for patch and minor bumps.

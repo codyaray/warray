@@ -53,10 +53,10 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 
 ## Shared setup
 - Other repos do not have the worktree cleanup yet: only repos with `.claude/shared-rules.json` are synced. Each needs that manifest and a run of the sync script.
-- Decide whether the shared rules repo becomes a general shared framework (rules, synced files, and a package for the code now copied from Hub). Deferred because it means a rename and a packaging choice.
+- Move the UI code REAM copies from Hub into a package in dev-kit once Hub is ready to use it too; Hub also still has its own copies of the dev-kit scripts.
 
 ## Testing
-- Auto-merge needs the `GH_TOKEN_AUTO_MERGE` repository secret (a fine-grained token, Contents and Pull requests write). Until the owner sets it, the Auto-merge check fails and PRs are merged by hand.
+- Auto-merge needs the `GH_TOKEN_AUTO_MERGE` secret on GitHub: put it in `.env.shared` and run `node scripts/env-sync.ts github`.
 - Pages and server actions under `src/app` are almost untested; add tests and raise the floors in `config/coverage.json`.
 - Coverage counts `src/` only: the importer and other scripts, and the SQL views behind the metrics, are not gated. The SQL needs more pgTAP tests.
 - Hub also lints and gates duplicated and unused code; not taken yet.
