@@ -13,3 +13,5 @@ Finished work lands through a pull request, not a push to `main`, wherever the p
 8. **After the main run succeeds**, clean up as `branch-hygiene.md` says, and put follow-up work on a new branch from `origin/main`.
 
 If the user says "merge to main" or "push to main", open the PR instead. A project with no remote yet commits on its working branch and says so.
+
+A "Sync from dev-kit" PR brings shared files up to date. Rule-only ones merge by themselves; a draft one carries scripts, workflows or config, which can use the repo secrets, so read the diff and leave marking it ready to the user.
