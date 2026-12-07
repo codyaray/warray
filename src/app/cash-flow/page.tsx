@@ -22,10 +22,10 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
   const isEntity = !!sp.e && !scope.isAll;
   const period = await getPeriod(sp.period);
   const [monthly, byProperty, { props, settings }] = await Promise.all([cashFlowMonthly(scope.ids), cashFlowByProperty(scope.ids, period), investor ? portfolioData(null) : { props: [], settings: null }]);
-  const inPeriod = monthly.filter((r) => `${r.month}-01` >= period.from && `${r.month}-01` < period.to);
-  const sumOf = (rows: typeof monthly, k: string) => rows.reduce((s, r) => s + ((r[k] as number) ?? 0), 0);
-  const noi = sumOf(inPeriod, "noi"), debt = sumOf(inPeriod, "interest") + sumOf(inPeriod, "principal");
-  const cfads = noi - debt, dist = sumOf(inPeriod, "distributions"), contrib = sumOf(inPeriod, "contributions");
+  // Totals come from the period query: the monthly series only holds the last 24 months, for the charts.
+  const total = (k: "noi" | "debt_service" | "distributions" | "contributions") => byProperty.reduce((s, r) => s + r[k], 0);
+  const noi = total("noi"), debt = total("debt_service");
+  const cfads = noi - debt, dist = total("distributions"), contrib = total("contributions");
   const net = cfads - dist;
   // Returns are yearly rates: a shorter period is scaled up. Equity and cash invested are as of today.
   const yearly = (v: number) => (v * 12) / period.months;

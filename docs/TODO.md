@@ -22,8 +22,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 ## UI
 - The Portfolio schedule links to `/portfolio/sreo.csv`, which has no route; build it or remove the link.
 - Apply the global period picker to the dashboards, ledger and Jobs; only the cash, P&L and cash-flow pages use it now.
-- Custom date range in the period picker (it offers ranges, years and single months). Needs a new period id in `parsePeriod` and two date inputs in the popover.
-- The header scope picker does nothing while the address has `?e=` (a drill-down). Remove the parameter on pick, as `PeriodPicker` does for `?period=`.
+- Monthly charts on P&L, Cash flow and Cash always show the last 24 months, whatever period is picked; an older range changes the totals and tables only. Needs the trend queries to take the period.
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
 
 ## Access

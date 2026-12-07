@@ -14,6 +14,12 @@ export const PERIOD_CHOICES = [
   { id: "last", label: "Last month" },
 ] as const;
 
+/** A custom range of whole months, both ends included, given as `YYYY-MM` in either order. */
+export function rangeId(a: string, b: string): string {
+  const [from, to] = [a, b].sort();
+  return from === to ? `m:${from}` : `r:${from}:${to}`;
+}
+
 export function parsePeriod(raw?: string, now = new Date()): Period {
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); // first of this month, exclusive
   const make = (id: string, label: string, from: Date, to: Date): Period => ({
@@ -23,6 +29,11 @@ export function parsePeriod(raw?: string, now = new Date()): Period {
   if (m) {
     const from = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
     return make(raw!, monthName(from), from, addMonths(from, 1));
+  }
+  const r = raw?.match(/^r:(\d{4}-(?:0[1-9]|1[0-2])):(\d{4}-(?:0[1-9]|1[0-2]))$/);
+  if (r) {
+    const [from, last] = [r[1], r[2]].sort().map((s) => new Date(`${s}-01T00:00:00Z`));
+    return make(raw!, `${monthName(from)} – ${monthName(last)}`, from, addMonths(last, 1));
   }
   const y = raw?.match(/^y(\d{2})$/);
   if (y) {

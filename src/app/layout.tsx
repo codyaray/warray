@@ -8,7 +8,7 @@ import { ScopePicker } from "@/components/ScopePicker";
 import { SessionSwitcher } from "@/components/SessionSwitcher";
 import { getSession } from "@/lib/auth/session";
 import { periodOptions } from "@/lib/period";
-import { getPeriod } from "@/lib/period-server";
+import { firstLedgerMonth, getPeriod } from "@/lib/period-server";
 import { ShortcutsHelpButton } from "@/components/ShortcutsHelpButton";
 import ShortcutsProvider from "@/components/shortcuts/ShortcutsProvider";
 import ShortcutsLayout from "@/components/shortcuts/ShortcutsPanel";
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // No redirect here: /no-access renders inside this layout, so someone with no organization must still get a shell.
   const session = await getSession();
-  const [picker, period] = await Promise.all([session ? Promise.all([scopeOptions(), getScope(), defaultScopeId()]) : null, getPeriod()]);
+  const [picker, period] = await Promise.all([session ? Promise.all([scopeOptions(), getScope(), defaultScopeId(), firstLedgerMonth()]) : null, getPeriod()]);
   const stored = (await cookies()).get(NAV_MODE_COOKIE)?.value;
   return (
     <html lang="en" suppressHydrationWarning>
@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <AppHeader>
                   {session && <SessionSwitcher orgs={session.orgs} orgId={session.orgId} viewingAs={session.viewingAs} canViewAs={session.canViewAs} />}
                   {picker && <ScopePicker options={picker[0]} selectedId={picker[1].id} defaultId={picker[2]} />}
-                  <PeriodPicker options={periodOptions()} selectedId={period.id} />
+                  {picker && <PeriodPicker options={periodOptions()} selectedId={period.id} firstMonth={picker[3]} />}
                   <ShortcutsHelpButton />
                   <ThemeToggle />
                 </AppHeader>
