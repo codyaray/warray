@@ -1,0 +1,57 @@
+name: Test
+
+# Shared by every project that takes the coverage kit: edit it in claude-rules, not here.
+# Typechecks, runs the tests with coverage, then gates the result (config/coverage.json): new lines must be covered
+# and no area may fall under its floor. A push to main is gated against the commit before it.
+# Needs `typecheck` and `test:coverage` scripts in package.json; the latter writes coverage/unit.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # to update the sticky coverage comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the new-lines check diffs against the base
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: "package.json"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm test:coverage
+
+      # The skip-patch-coverage label (a person's decision, never an agent's) reports new-code coverage without gating
+      # it. The floors are never skipped.
+      - name: Check coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$PR_NUMBER" ] && gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qx 'skip-patch-coverage'; then
+            export PATCH_COVERAGE_SKIP=1
+          fi
+          node scripts/coverage-report.ts --suite unit=coverage/unit --patch-base "$BASE"

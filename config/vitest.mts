@@ -14,6 +14,15 @@ export default defineConfig({
     testTimeout: 15_000,
     env: { TZ: process.env.UNIT_TEST_TZ ?? "Pacific/Auckland" },
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    // Only with --coverage (pnpm test:coverage). Every source file, so one no test imports shows as 0%. The minimums are
+    // in config/coverage.json, checked by scripts/coverage-report.ts.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["**/*.d.ts", "**/*.test.*", "**/*.generated.*"],
+      reporter: ["text-summary", "json"],
+      reportOnFailure: true,
+    },
   },
   resolve: {
     alias: [
