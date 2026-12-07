@@ -2,8 +2,9 @@
 begin;
 create extension if not exists pgtap;
 -- `supabase test db` installs pgtap in the extensions schema; the assertions below also run as ream_app. Rolled back.
-grant usage on schema extensions to ream_app;
-select plan(26);
+grant usage on schema extensions to ream_app, ream_auth;
+grant ream_auth to current_user; -- so the test can act as it
+select plan(33);
 
 select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
 
@@ -82,6 +83,24 @@ select is(
   (select count(*)::int from app.settings where org_id = :'b'),
   (select count(*)::int from app.setting_defaults),
   'a new organization starts with every default setting');
+
+-- The two logins. ream_app must hold nothing it could switch to, and must not be able to learn another organization's id.
+select results_eq(
+  $$ select rolname::text collate "default", rolcanlogin, rolsuper or rolbypassrls from pg_roles where rolname in ('ream_app', 'ream_auth') order by 1 $$,
+  $$ values ('ream_app', true, false), ('ream_auth', true, false) $$, 'both logins are ordinary roles');
+select is_empty(
+  $$ select 1 from pg_auth_members m join pg_roles r on r.oid = m.member where r.rolname in ('ream_app', 'ream_auth') $$,
+  'neither is a member of another role');
+analyze bronze.appfolio_report_rows;
+set role ream_app;
+select throws_ok('select * from app.list_orgs()', '42501', null, 'the app login cannot list organizations');
+select throws_ok('select * from app.memberships_for(''ada@example.com'')', '42501', null, 'nor look up someone''s memberships');
+select is_empty($$ select 1 from pg_stats where schemaname = 'bronze' and attname = 'org_id' $$, 'nor read ids from table statistics');
+reset role;
+set role ream_auth;
+select isnt_empty('select * from app.list_orgs()', 'the lookup login can');
+select throws_ok('select * from bronze.appfolio_report_rows', '42501', null, 'but reads no data');
+reset role;
 
 -- `create or replace view` silently drops security_invoker; the guard has to notice.
 create or replace view silver.loans as

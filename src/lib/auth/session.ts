@@ -4,7 +4,7 @@ import { cache } from "react";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { resolveSession, type Membership, type Session } from "@/lib/auth/resolve";
 import { ORG_COOKIE, VIEW_AS_COOKIE } from "@/lib/auth/session-cookies";
-import { inOrg } from "@/lib/db-core";
+import { lookup } from "@/lib/db-core";
 
 // THERE IS NO SIGN-IN YET. This file is where it goes: replace `memberships()` with the signed-in user's rows. Until
 // then the app is for the local operator only (db-core refuses a non-local database):
@@ -13,10 +13,8 @@ import { inOrg } from "@/lib/db-core";
 async function memberships(): Promise<Membership[]> {
   if (process.env.VERCEL) throw new Error("REAM has no sign-in yet and must not be deployed.");
   const email = process.env.REAM_DEV_USER_EMAIL;
-  return inOrg("read", null, async (db) => {
-    if (email) return (await db.query<Membership>("select org_id, org_name, role from app.memberships_for($1)", [email])).rows;
-    return (await db.query<Membership>("select org_id, org_name, 'admin' as role from app.list_orgs()")).rows;
-  });
+  if (email) return lookup<Membership>("select org_id, org_name, role from app.memberships_for($1)", [email]);
+  return lookup<Membership>("select org_id, org_name, 'admin' as role from app.list_orgs()");
 }
 
 export const getSession = cache(async (): Promise<Session | null> => {

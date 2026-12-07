@@ -37,8 +37,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - **Chart of accounts is hardcoded to one account's numbering** (4100 rent, 6121/6122/6124 debt, 1150-1170 cash, expense-group ranges, "due to forte", "Forte card"). Another customer's numbers would be wrong, silently. Make the mapping per organization.
 - AppFolio credentials come from one `.env.prod`; store them per organization, encrypted (Supabase Vault), and schedule syncs per organization.
 - Cost-type rules take a customer's regular expression and run it in the database: add a statement timeout or restrict the syntax.
-- **The app logs in as the database owner, which can bypass row-level security**, and switches to `ream_app` per transaction. One SQL injection could switch back. Give the app its own login role with no bypass and no membership in the owner.
-- The database trusts `app.org_id` from the app server. For a hosted service, derive the organization from the signed-in user's token.
+- Someone who takes over the app server holds both database logins and can reach every organization. `app.org_id` is still chosen by the app: for a hosted service, derive it from the signed-in user's token.
 - The app's own queries (`src/lib/metrics/`) join on AppFolio ids without `org_id`; they run only under row-level security.
 - Benchmarks and default cap rates are Chicago's; some page notes quote one portfolio's history.
 - Confirm AppFolio's terms allow a third-party service on the Reports API.
