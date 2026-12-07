@@ -13,5 +13,6 @@
     "pr-feedback",
     "avoid-shell-complexity"
   ],
-  "bundles": ["postgres", "hub-ui"]
+  "bundles": ["postgres", "hub-ui"],
+  "kits": ["coverage"]
 }

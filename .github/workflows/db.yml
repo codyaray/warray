@@ -1,0 +1,31 @@
+name: Database
+
+# Applies every migration to an empty database and runs the pgTAP tests (organization isolation). Coverage doesn't
+# measure SQL, so this is what guards it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pgtap:
+    name: Migrations and pgTAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: 2.118.0
+
+      - run: supabase db start
+
+      - run: supabase test db
