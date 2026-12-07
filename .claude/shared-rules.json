@@ -6,6 +6,8 @@
     "public-repo-hygiene",
     "no-hardcoded-config",
     "tests-with-every-change",
+    "testing-requirements",
+    "property-based-testing",
     "defer-to-todo",
     "delegate-self-contained-work",
     "subagent-models",
@@ -14,6 +16,6 @@
     "new-env-var",
     "avoid-shell-complexity"
   ],
-  "bundles": ["postgres", "hub-ui"],
+  "bundles": ["postgres", "nextjs", "hub-ui"],
   "kits": ["coverage"]
 }
