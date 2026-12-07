@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { inScope, sq } from "@/lib/scope";
 import type { Period } from "@/lib/period";
+import type { PnlView } from "@/lib/pnl-view";
 import type { Monthly } from "./accountant";
 
 export const GROUP_LABELS: Record<string, string> = {
@@ -16,6 +17,12 @@ export const GROUP_KEYS = Object.keys(GROUP_LABELS);
 
 const P = (ids: number[] | null, p: Period) => [ids, p.from, p.to];
 const PERIOD = "month >= $2::date and month < $3::date";
+
+/** Operating expense by month and property, grouped the way the view asks. Both sum to the same total. */
+const OPEX: Record<PnlView, string> = {
+  category: "(select month, property_id, expense_group as grp, amount from gold.pnl_monthly where account_class = 'operating_expense') o",
+  cost: "(select date_trunc('month', post_date)::date as month, property_id, cost_type as grp, amount from gold.cost_lines where account_class = 'operating_expense') o",
+};
 
 export type PnlLine = { account_class: string; grp: string; amount: number };
 
@@ -55,11 +62,27 @@ export async function pnlEntities(ids: number[] | null, p: Period) {
   return { properties, portfolios: [...byPortfolio.values()].sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
-/** Monthly revenue and operating expense by expense group, last 24 closed months. */
-export async function opexTrend(ids: number[] | null) {
+/** Operating expense per group in the scope and period, biggest first. */
+export async function opexByGroup(ids: number[] | null, p: Period, view: PnlView) {
+  return query<{ grp: string; amount: number }>(`
+    select grp, sum(amount) amount from ${OPEX[view]} where ${inScope("property_id")} and ${PERIOD}
+    group by 1 having sum(amount) <> 0 order by 2 desc`, P(ids, p));
+}
+
+/** Operating expense per group and job type. Lines that paid no job come back as 'none'. */
+export async function opexByJobType(ids: number[] | null, p: Period, view: PnlView) {
+  const grp = view === "cost" ? "cost_type" : "expense_group";
+  return query<{ grp: string; job_type: string; amount: number }>(`
+    select ${grp} as grp, coalesce(job_type, 'none') as job_type, sum(amount) amount from gold.cost_lines_tagged
+    where account_class = 'operating_expense' and ${inScope("property_id")} and post_date >= $2::date and post_date < $3::date
+    group by 1, 2 having sum(amount) <> 0`, P(ids, p));
+}
+
+/** Monthly revenue and operating expense by group, last 24 closed months. */
+export async function opexTrend(ids: number[] | null, view: PnlView) {
   const rows = await sq<{ month: string; grp: string; amount: number; revenue: number }>(`
-    select to_char(month,'YYYY-MM') as month, coalesce(expense_group, '') as grp, sum(amount) amount, 0 revenue
-    from gold.pnl_monthly where account_class = 'operating_expense' and ${inScope("property_id")}
+    select to_char(month,'YYYY-MM') as month, coalesce(grp, '') as grp, sum(amount) amount, 0 revenue
+    from ${OPEX[view]} where ${inScope("property_id")}
       and month >= date_trunc('month', current_date) - interval '24 months' and month < date_trunc('month', current_date)
     group by 1, 2
     union all
@@ -80,14 +103,14 @@ export async function opexTrend(ids: number[] | null) {
 export type Driver = { grp: string; ent: number; peer: number; entUnits: number; peerUnits: number };
 
 /** Operating expense by group for an entity (one or more properties) against all the other properties. */
-export async function drivers(entityIds: number[], p: Period) {
+export async function drivers(entityIds: number[], p: Period, view: PnlView) {
   const [rows, rev] = await Promise.all([
     query<{ grp: string; ent_amt: number; peer_amt: number; ent_units: number; peer_units: number }>(`
       with amt as (
-        select p.expense_group grp,
-          sum(p.amount) filter (where p.property_id = any($1::bigint[])) ent_amt,
-          sum(p.amount) filter (where not (p.property_id = any($1::bigint[]))) peer_amt
-        from gold.pnl_monthly p where p.account_class = 'operating_expense' and p.month >= $2::date and p.month < $3::date group by 1),
+        select o.grp,
+          sum(o.amount) filter (where o.property_id = any($1::bigint[])) ent_amt,
+          sum(o.amount) filter (where not (o.property_id = any($1::bigint[]))) peer_amt
+        from ${OPEX[view]} where o.month >= $2::date and o.month < $3::date group by 1),
       u as (select sum(unit_count) filter (where property_id = any($1::bigint[])) ent_units,
                    sum(unit_count) filter (where not (property_id = any($1::bigint[]))) peer_units from silver.properties)
       select amt.grp, coalesce(ent_amt, 0) ent_amt, coalesce(peer_amt, 0) peer_amt, u.ent_units, u.peer_units from amt cross join u`, [entityIds, p.from, p.to]),

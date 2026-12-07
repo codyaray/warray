@@ -1,3 +1,4 @@
+import { JOB_TYPE_LABEL } from "@/lib/job-types";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
@@ -16,7 +17,6 @@ export const JOB_TABS = [
 export type JobTab = (typeof JOB_TABS)[number]["id"];
 
 const usd = (v: number) => fmt(v, "usd");
-const TYPE_LABEL: Record<string, string> = { capital: "Capital", repair: "Repair", turn: "Unit turn", other: "Other" };
 const href = (r: Record<string, unknown>) => `/jobs/detail?key=${encodeURIComponent(String(r.job_key))}`;
 
 export default async function JobsPage({ tab }: { tab: JobTab }) {
@@ -30,7 +30,7 @@ export default async function JobsPage({ tab }: { tab: JobTab }) {
   const cols = (extra: { key: string; label: string; numeric?: boolean; format?: (v: never) => string }[] = []) => [
     { key: "title", label: "Job" }, { key: "property_name", label: "Building", format: (v: string | null) => v ?? "" },
     { key: "from_date", label: "From", format: (v: string | null) => v ?? "" }, { key: "to_date", label: "To", format: (v: string | null) => v ?? "" },
-    { key: "job_type", label: "Type", format: (v: string) => TYPE_LABEL[v] ?? v },
+    { key: "job_type", label: "Type", format: (v: string) => JOB_TYPE_LABEL[v] ?? v },
     { key: "bills", label: "Bills", numeric: true }, { key: "total", label: "Total", numeric: true, format: usd }, ...extra,
   ];
   const top = [...all].sort((a, b) => b.total - a.total).slice(0, 25);

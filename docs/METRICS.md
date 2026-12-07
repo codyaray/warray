@@ -27,6 +27,11 @@ All figures come from AppFolio's Reports API for the Warray property group, stor
 - **Debt balances and payments** are empty in AppFolio's loan records, so only rate and maturity are shown.
 - **Occupancy before a lease-up** counts newly added units from the date they were created in AppFolio.
 
+## P&L views and job tags
+
+- **View switch** (`/pnl?view=cost`): operating expense grouped by AppFolio category (`gold.pnl_monthly.expense_group`) or by cost type (`gold.cost_lines.cost_type`, rules at `/costs/rules`). Both group the same lines, so totals, NOI and cash flow match. Debt and distribution lines stay as AppFolio classes in both.
+- **Job tag** (`gold.cost_lines_tagged`): a payment line takes the job of the bill it paid, paired on building, account number, payment date, amount and check reference (`gold.cost_line_jobs`). Journal entries and card allocations have no bill and show as "No job". A suggested cluster counts only if named or at least `job_suggest_min_total`. A work order with no type given counts as repair.
+
 ## Benchmarks
 
 Listed with source and confidence in `src/lib/benchmarks.ts`. Metrics with no credible public source (economic occupancy, delinquency, loss to lease, Chicago management fee) say so instead of showing a number.

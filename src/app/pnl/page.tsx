@@ -5,14 +5,16 @@ import { Pivot } from "@/components/Pivot";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { BENCH } from "@/lib/benchmarks";
 import { fmt, pct } from "@/lib/format";
-import { fixedCosts, drivers, groupAccounts, groupEntries, groupPivot, groupVendors, summariseEntries, groupBills, groupTrend, GROUP_KEYS, GROUP_LABELS, opexTrend, pnlEntities, pnlSummary, type PnlLine } from "@/lib/metrics/pnl";
+import { fixedCosts, drivers, groupAccounts, groupEntries, groupPivot, groupVendors, summariseEntries, groupBills, groupTrend, GROUP_KEYS, GROUP_LABELS, opexByGroup, opexByJobType, opexTrend, pnlEntities, pnlSummary, type PnlLine } from "@/lib/metrics/pnl";
 import { PERIOD_CHOICES, type Period } from "@/lib/period";
 import { getPeriod } from "@/lib/period-server";
+import { jobTypeLabel } from "@/lib/job-types";
+import { costTypeHref, foldSeries, parseView } from "@/lib/pnl-view";
 import { getScope } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
 
-type SP = { e?: string; g?: string; period?: string; a?: string; pivot?: string };
+type SP = { e?: string; g?: string; period?: string; a?: string; pivot?: string; view?: string };
 
 const usd = (v: number) => fmt(v, "usd");
 const sum = (lines: PnlLine[], pred: (l: PnlLine) => boolean) => lines.filter(pred).reduce((s, l) => s + l.amount, 0);
@@ -23,13 +25,15 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
   const scope = await getScope(sp.e);
   const group = sp.g && GROUP_LABELS[sp.g] ? sp.g : null;
   const isEntity = !!sp.e && !scope.isAll; // a drill-down onto one portfolio or property
+  const view = parseView(sp.view);
+  const byCost = view === "cost";
   const q = (over: Partial<SP & { trace: string }>) => {
-    const next = { e: sp.e, g: sp.g, period: sp.period, a: sp.a, pivot: sp.pivot, ...over };
+    const next = { e: sp.e, g: sp.g, period: sp.period, a: sp.a, pivot: sp.pivot, view: sp.view, ...over };
     const s = new URLSearchParams(Object.entries(next).filter(([, v]) => v) as [string, string][]).toString();
     return `/pnl${s ? `?${s}` : ""}`;
   };
 
-  const [{ lines, units }, ents, trend, fixed] = await Promise.all([pnlSummary(scope.ids, period), pnlEntities(scope.ids, period), opexTrend(scope.ids), fixedCosts(scope.ids, period)]);
+  const [{ lines, units }, ents, trend, fixed] = await Promise.all([pnlSummary(scope.ids, period), pnlEntities(scope.ids, period), opexTrend(scope.ids, view), fixedCosts(scope.ids, period)]);
   const revenue = sum(lines, (l) => l.account_class === "rent_income" || l.account_class === "other_income");
   const opex = sum(lines, (l) => l.account_class === "operating_expense");
   const noi = revenue - opex;
@@ -45,7 +49,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
 
   // Peers: every other property, when looking at one entity.
   const entityIds = scope.ids;
-  const drv = isEntity && entityIds ? await drivers(entityIds, period) : null;
+  const drv = isEntity && entityIds ? await drivers(entityIds, period, view) : null;
   const entRatio = drv ? pct(sum(lines, (l) => l.account_class === "operating_expense"), sum(lines, (l) => l.account_class === "rent_income" || l.account_class === "other_income")) : null;
   const peerRatio = drv ? pct(drv.drivers.reduce((s, d) => s + d.peer, 0), drv.peerRevenue) : null;
 
@@ -142,12 +146,23 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
   }
 
   // ---------- Level 0 and 1: the P&L, by portfolio and property, with the why
+  const [groups, jobRows] = await Promise.all([opexByGroup(scope.ids, period, view), opexByJobType(scope.ids, period, view)]);
+  const groupLabel = (g: string) => (byCost ? g : (GROUP_LABELS[g] ?? g));
+  const typeHref = (type: string, job?: string) => costTypeHref(type, { period: period.id, e: sp.e, job });
+  const groupHref = (g: string) => (byCost ? typeHref(g) : q({ g }));
   const trendWide = trend.map((r) => ({ ...r }));
+  const trendChart = byCost
+    ? foldSeries(trendWide, [...new Set(trendWide.flatMap((r) => Object.keys(r)))].filter((k) => !["month", "revenue", "opex", "opex_ratio"].includes(k)))
+    : { rows: trendWide, series: GROUP_KEYS.map((k) => ({ key: k, label: GROUP_LABELS[k] })) };
+  const monthDrill = `/pnl?${new URLSearchParams({ ...(sp.e ? { e: sp.e } : {}), ...(byCost ? { view } : {}), period: "m:{x}" }).toString().replace("%7Bx%7D", "{x}")}`;
+  const expenseRows = byCost
+    ? groups.map((g) => ({ id: `line-type-${g.grp}`, line: g.grp, amount: -g.amount, bold: false, href: typeHref(g.grp) }))
+    : GROUP_KEYS.map((k) => ({ id: `line-grp-${k}`, line: GROUP_LABELS[k], amount: -sum(lines, (l) => l.grp === k), bold: false, href: q({ g: k }) }));
   const plRows = [
     { id: "line-rent", line: "Rent income", amount: sum(lines, (l) => l.account_class === "rent_income"), bold: false },
     { id: "line-other", line: "Other income", amount: sum(lines, (l) => l.account_class === "other_income"), bold: false },
     { id: "line-revenue", line: "Total revenue", amount: revenue, bold: true },
-    ...GROUP_KEYS.map((k) => ({ id: `line-grp-${k}`, line: GROUP_LABELS[k], amount: -sum(lines, (l) => l.grp === k), bold: false, grp: k })),
+    ...expenseRows,
     { id: "line-opex", line: "Total operating expenses", amount: -opex, bold: true },
     { id: "line-noi", line: "Net operating income (NOI)", amount: noi, bold: true },
     { id: "line-interest", line: "Mortgage interest", amount: -interest, bold: false },
@@ -182,30 +197,34 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
       <div className="page-head"><h1>Profit & loss{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">{period.label}. Cash basis, as AppFolio books it. Click any line, row or month to go one level deeper.</p>
       {periodChips}
+      <div className="seg no-print" role="group" aria-label="Group expenses by">
+        <Link href={q({ view: undefined })} aria-current={!byCost}>AppFolio categories</Link>
+        <Link href={q({ view: "cost" })} aria-current={byCost}>Cost types</Link>
+      </div>
 
       <div className="tiles">
-        <Tile href={`${q({ trace: "revenue" })}#line-revenue`} label="Revenue" value={usd(revenue)} note={`${usd(perUnit(revenue) * (12 / period.months))} per unit per year · ${units} units`} />
-        <Tile href={`${q({ trace: "opex" })}#line-opex`} label="Operating expenses" value={usd(opex)} note={`${usd(perUnit(opex) * (12 / period.months))} per unit per year`} bench="opexPerUnit" />
-        <Tile href={`${q({ trace: "opexRatio" })}#line-opex`} label="Operating expenses ÷ revenue" value={fmt(ratio, "pct")} status={ratio === null ? undefined : ratio > 70 ? "serious" : ratio > 55 ? "warning" : "good"}
+        <Tile href={`${q({ trace: "revenue", view: undefined })}#line-revenue`} label="Revenue" value={usd(revenue)} note={`${usd(perUnit(revenue) * (12 / period.months))} per unit per year · ${units} units`} />
+        <Tile href={`${q({ trace: "opex", view: undefined })}#line-opex`} label="Operating expenses" value={usd(opex)} note={`${usd(perUnit(opex) * (12 / period.months))} per unit per year`} bench="opexPerUnit" />
+        <Tile href={`${q({ trace: "opexRatio", view: undefined })}#line-opex`} label="Operating expenses ÷ revenue" value={fmt(ratio, "pct")} status={ratio === null ? undefined : ratio > 70 ? "serious" : ratio > 55 ? "warning" : "good"}
           note={peerRatio !== null ? `Other properties: ${fmt(peerRatio, "pct")}` : "Scroll down: which properties pull this up"} bench="opexRatio" />
-        <Tile href={`${q({ trace: "noi" })}#line-noi`} label="NOI" value={usd(noi)} note={`Margin ${fmt(pct(noi, revenue), "pct")}`} bench="noiMargin" />
-        <Tile href={`${q({ trace: "cfdist" })}#line-cfdist`} label="Cash flow after distributions" value={usd(noi - interest - principal - dist)} note={`After ${usd(interest + principal)} debt service and ${usd(dist)} distributions`} />
+        <Tile href={`${q({ trace: "noi", view: undefined })}#line-noi`} label="NOI" value={usd(noi)} note={`Margin ${fmt(pct(noi, revenue), "pct")}`} bench="noiMargin" />
+        <Tile href={`${q({ trace: "cfdist", view: undefined })}#line-cfdist`} label="Cash flow after distributions" value={usd(noi - interest - principal - dist)} note={`After ${usd(interest + principal)} debt service and ${usd(dist)} distributions`} />
       </div>
 
       <div className="cards" style={{ marginTop: 8 }}><FixedCostsCard rows={fixed.rows} lastTax={fixed.lastTax} periodLabel={period.label} units={units} /></div>
 
       {drv && (
         <div className="cards" style={{ marginTop: 8 }}>
-          <Card title="Why: this entity against the other properties" desc={`Opex per unit per year by category, and the dollars above or below the other properties' rate (gap = (this − others per unit) × this entity's ${drv.entUnits} units). Click a category.`}>
+          <Card title="Why: this entity against the other properties" desc={`Opex per unit per year by ${byCost ? "cost type" : "category"}, and the dollars above or below the other properties' rate (gap = (this − others per unit) × this entity's ${drv.entUnits} units). Click a ${byCost ? "cost type" : "category"}.`}>
             <DataTable
               rows={drv.drivers.map((d) => {
                 const yr = 12 / period.months;
                 const ent = (d.ent / d.entUnits) * yr, peer = (d.peer / d.peerUnits) * yr;
-                return { grp: d.grp, label: GROUP_LABELS[d.grp] ?? d.grp, ent, peer, gap: (ent - peer) * d.entUnits / yr, amount: d.ent };
+                return { grp: d.grp, label: groupLabel(d.grp), ent, peer, gap: (ent - peer) * d.entUnits / yr, amount: d.ent };
               }).sort((a, b) => b.gap - a.gap)}
-              rowHref={(r) => q({ g: r.grp as string })}
+              rowHref={(r) => groupHref(r.grp as string)}
               columns={[
-                { key: "label", label: "Category" }, { key: "amount", label: "Spend", numeric: true, format: usd }, { key: "ent", label: "This $/unit/yr", numeric: true, format: usd },
+                { key: "label", label: byCost ? "Cost type" : "Category" }, { key: "amount", label: "Spend", numeric: true, format: usd }, { key: "ent", label: "This $/unit/yr", numeric: true, format: usd },
                 { key: "peer", label: "Others $/unit/yr", numeric: true, format: usd }, { key: "gap", label: "Gap", numeric: true, format: (v: number) => `${v >= 0 ? "+" : "−"}${usd(Math.abs(v))}` }]} />
           </Card>
           <Card title="Opex ratio vs the other properties">
@@ -215,18 +234,23 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
       )}
 
       <div className="cards" style={{ marginTop: 8 }}>
-        <Card id="pnl-lines" title="Profit & loss" desc="Click an expense line to see its accounts, bills and per-property split.">
-          <DataTable plain rows={plRows} rowId={(r) => r.id as string} rowHref={(r) => ("grp" in r && r.grp ? q({ g: r.grp as string }) : null)} columns={[
+        <Card id="pnl-lines" title="Profit & loss" desc={byCost ? "Operating expenses by what each cost was for. Click a line for its buildings, accounts, vendors and jobs." : "Click an expense line to see its accounts, bills and per-property split."}>
+          <DataTable plain rows={plRows} rowId={(r) => r.id as string} rowHref={(r) => ("href" in r ? (r.href as string) : null)} columns={[
             { key: "line", label: "Line" }, { key: "amount", label: "Amount", numeric: true, format: usd },
             { key: "per_unit", label: "$/unit", numeric: true, format: usd }, { key: "share", label: "% of revenue", numeric: true, format: (v: number | null) => fmt(v, "pct") }]} />
         </Card>
-        <Card title="Operating expenses by category, by month" desc="Click a month to see that month's P&L." bench="opexRatio">
-          <Chart data={trendWide} x="month" fmt="usd" stacked drill={`/pnl?${new URLSearchParams({ ...(sp.e ? { e: sp.e } : {}), period: "m:{x}" }).toString().replace("%7Bx%7D", "{x}")}`}
-            series={GROUP_KEYS.map((k) => ({ key: k, label: GROUP_LABELS[k] }))} />
+        <Card id="by-job-type" title={`Operating expenses by ${byCost ? "cost type" : "category"} and job type`} desc={`The job each payment was for: a work order, unit turn or cluster of bills from Jobs. "No job" is everything else, including journal entries and card charges, which have no bill.${byCost ? " Click an amount for its lines." : ""}`}>
+          <Pivot rowHeader={byCost ? "Cost type" : "Category"}
+            cells={jobRows.map((r) => ({ row: groupLabel(r.grp), col: jobTypeLabel(r.job_type), value: r.amount }))}
+            rowLink={(row) => { const g = jobRows.find((r) => groupLabel(r.grp) === row)?.grp; return g ? groupHref(g) : null; }}
+            cellLink={byCost ? (row, col) => typeHref(row, jobRows.find((r) => jobTypeLabel(r.job_type) === col)?.job_type) : undefined} />
+        </Card>
+        <Card title={`Operating expenses by ${byCost ? "cost type" : "category"}, by month`} desc="Click a month to see that month's P&L." bench="opexRatio">
+          <Chart data={trendChart.rows} x="month" fmt="usd" stacked drill={monthDrill} series={trendChart.series} />
         </Card>
         <Card title="Operating expense ratio by month" desc="Operating expenses ÷ revenue. Spikes are usually one-off categories: click a month, then a category." bench="opexRatio">
           <Chart data={trendWide} x="month" fmt="pct" series={[{ key: "opex_ratio", label: "Opex % of revenue", kind: "line" }]} refLines={[{ y: BENCH.opexRatio.line, label: "US ~44%" }]}
-            drill={`/pnl?${new URLSearchParams({ ...(sp.e ? { e: sp.e } : {}), period: "m:{x}" }).toString().replace("%7Bx%7D", "{x}")}`} />
+            drill={monthDrill} />
         </Card>
       </div>
 
@@ -242,7 +266,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
           </Card>
         </div>
       )}
-      <Callout><b>Method.</b> Expense categories group AppFolio&apos;s operating-expense accounts. &quot;Other properties&quot; means every Warray property outside the one you are looking at. Gaps use per-unit spend, so a larger building is not penalised for size. Costs that may be capital (the 2025 unit renovations) are left in operating expense as AppFolio books them.</Callout>
+      <Callout><b>Method.</b> Expense categories group AppFolio&apos;s operating-expense accounts; cost types regroup the same lines by the <Link href="/costs/rules">cost-type rules</Link>, so revenue, NOI and cash flow match in both views. The Costs by type page can show more for a type, because it also counts debt, escrow and distribution lines. &quot;Other properties&quot; means every Warray property outside the one you are looking at. Gaps use per-unit spend, so a larger building is not penalised for size. Costs that may be capital (the 2025 unit renovations) are left in operating expense as AppFolio books them.</Callout>
     </>
   );
 }
