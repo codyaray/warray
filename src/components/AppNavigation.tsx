@@ -3,24 +3,26 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_GROUPS } from "@/lib/site-pages";
+import { navFor } from "@/lib/site-pages";
+import type { Role } from "@/lib/auth/permissions";
 import { useOpenMobileNav } from "@/components/MobileMenuButton";
 import type { NavMode } from "@/lib/nav-mode";
 import { NavModeButton, useSidebarMode } from "@/components/useSidebarMode";
 
 // Adapted from Hedgie Hub's src/app/(admin)/admin/AdminNavigation.tsx: the same sidebar (always open, collapsed to an
 // icon rail, or auto-hide), grouped links with collapsible sections, and a drawer on small screens. REAM's pages come
-// from src/lib/site-pages.ts; Hub's feature flags and roles do not apply yet.
+// from src/lib/site-pages.ts; each link needs a permission (src/lib/auth/permissions.ts).
 
 /** The longest matching link wins, so /portfolio/returns lights "Value & returns", not "Real estate owned". */
-function activeHref(pathname: string | null): string | null {
+function activeHref(groups: ReturnType<typeof navFor>, pathname: string | null): string | null {
   if (!pathname) return null;
-  const hits = NAV_GROUPS.flatMap((g) => g.items).filter((i) => (i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(`${i.href}/`)));
+  const hits = groups.flatMap((g) => g.items).filter((i) => (i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(`${i.href}/`)));
   hits.sort((a, b) => b.href.length - a.href.length);
   return hits[0]?.href ?? null;
 }
 
 interface NavLinksProps {
+  groups: ReturnType<typeof navFor>;
   pathname: string | null;
   collapsed: boolean;
   /** Keep headings and labels mounted (hidden while collapsed) so items never move as the rail opens. */
@@ -28,14 +30,14 @@ interface NavLinksProps {
   onNavigate?: () => void;
 }
 
-function NavLinks({ pathname, collapsed, keepLayout, onNavigate }: NavLinksProps) {
+function NavLinks({ groups, pathname, collapsed, keepLayout, onNavigate }: NavLinksProps) {
   const showLabels = keepLayout || !collapsed;
   const labelFade = keepLayout ? `whitespace-nowrap transition-opacity duration-200 ${collapsed ? "opacity-0" : "opacity-100"}` : "";
-  const active = activeHref(pathname);
+  const active = activeHref(groups, pathname);
 
   return (
     <nav data-sentry-unmask className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden flex-1 min-h-0">
-      {NAV_GROUPS.map((section) => {
+      {groups.map((section) => {
         const containsActiveItem = section.items.some((item) => item.href === active);
         const list = (
           <ul className="space-y-1">
@@ -91,7 +93,8 @@ function NavLinks({ pathname, collapsed, keepLayout, onNavigate }: NavLinksProps
   );
 }
 
-export default function AppNavigation({ navMode = null }: { navMode?: NavMode | null }) {
+export default function AppNavigation({ navMode = null, roles }: { navMode?: NavMode | null; roles: Role[] }) {
+  const groups = navFor(roles);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { mode, autoHide, collapsed, railOpen, peekHandlers, setMode } = useSidebarMode(navMode);
@@ -114,7 +117,7 @@ export default function AppNavigation({ navMode = null }: { navMode?: NavMode | 
           <h1 className="text-lg font-bold text-slate-600 dark:text-slate-400">REAM</h1>
           <button onClick={() => setMobileOpen(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" aria-label="Close navigation menu">✕</button>
         </div>
-        <NavLinks pathname={pathname} collapsed={false} onNavigate={() => setMobileOpen(false)} />
+        <NavLinks groups={groups} pathname={pathname} collapsed={false} onNavigate={() => setMobileOpen(false)} />
       </aside>
 
       {/* Desktop sidebar. In auto-hide the wrapper holds the rail's width and the aside floats over the page. */}
@@ -135,7 +138,7 @@ export default function AppNavigation({ navMode = null }: { navMode?: NavMode | 
             )}
             <NavModeButton mode={mode} railOpen={railOpen} onChange={setMode} />
           </div>
-          <NavLinks pathname={pathname} collapsed={autoHide ? !railOpen : collapsed} keepLayout={autoHide} />
+          <NavLinks groups={groups} pathname={pathname} collapsed={autoHide ? !railOpen : collapsed} keepLayout={autoHide} />
         </aside>
       </div>
     </>

@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Callout, ScopeNote, Section, Tile } from "@/components/ui";
+import { can, homeFor } from "@/lib/auth/permissions";
+import { requireSession } from "@/lib/auth/session";
 import { fmt } from "@/lib/format";
 import { homeData } from "@/lib/metrics/home";
 import { getScope } from "@/lib/scope";
@@ -14,12 +17,14 @@ const ROLE_CARDS = [
 ];
 
 export default async function AdminHome() {
+  const { roles } = await requireSession();
+  if (!can(roles, "overview.read")) redirect(homeFor(roles));
   const scope = await getScope();
   const { facts: f, sync } = await homeData(scope.ids);
   return (
     <>
       <div className="page-head"><h1>Admin: all roles</h1></div>
-      <p className="sub">One place to see every role&apos;s home. Warray property group, read-only from AppFolio, stored locally. Last successful sync: {sync.last_ok?.slice(0, 16) ?? "never"} · {fmt(sync.rows, "num")} source rows · {sync.failed} failed runs.</p>
+      <p className="sub">One place to see every role&apos;s home. Read-only from AppFolio, stored locally. Last successful sync: {sync.last_ok?.slice(0, 16) ?? "never"} · {fmt(sync.rows, "num")} source rows · {sync.failed} failed runs.</p>
 
       <ScopeNote label={scope.label} isAll={scope.isAll} />
       <Section>At a glance</Section>
@@ -43,7 +48,7 @@ export default async function AdminHome() {
         ))}
       </div>
       <p className="more">How much data is behind this, and how far back it goes: <Link href="/data">data coverage</Link>.</p>
-      <Callout><b>Access is not enforced yet.</b> Everyone sees every dashboard; the role pages show what each role would see. Sign-in, role grants and per-role data limits (for example hiding tenant details from some roles) come with the auth step.</Callout>
+      <Callout><b>There is no sign-in yet.</b> Each role&apos;s pages and actions are limited to its permissions; use the role menu in the header to see the app as that role.</Callout>
     </>
   );
 }

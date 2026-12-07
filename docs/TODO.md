@@ -27,7 +27,24 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
 
 ## Access
-- Sign-in and roles are not built; everyone sees everything, including tenant details.
+- **Sign-in is not built.** Roles and organizations are enforced, but identity is the local operator or `REAM_DEV_USER_EMAIL` (`src/lib/auth/session.ts`). Do not deploy until this exists.
+- Property-level grants: a member sees every property in their organization. Forte staff were to be limited to one property group.
+- Column-level limits: "no contact PII" for asset managers and accountants is not enforced (no page shows contact details today).
+- Role matrix (`src/lib/auth/permissions.ts`) is the draft from the architecture doc: confirm that property managers see no financials and leasing agents see no residents.
+- Links to pages a role cannot open still show on dashboards; they land on "No access".
+- No admin screen for members; use `scripts/org.ts`. Role changes are not audit-logged.
+
+## Before offering REAM to other AppFolio users
+- **Chart of accounts is hardcoded to one account's numbering** (4100 rent, 6121/6122/6124 debt, 1150-1170 cash, expense-group ranges, "due to forte", "Forte card"). Another customer's numbers would be wrong, silently. Make the mapping per organization.
+- AppFolio credentials come from one `.env.prod`; store them per organization, encrypted (Supabase Vault), and schedule syncs per organization.
+- Cost-type rules take a customer's regular expression and run it in the database: add a statement timeout or restrict the syntax.
+- The database trusts `app.org_id` from the app server, which guards against query bugs, not SQL injection. For a hosted service, connect as a login role and derive the organization from the signed-in user's token.
+- Benchmarks and default cap rates are Chicago's; some page notes quote one portfolio's history.
+- Confirm AppFolio's terms allow a third-party service on the Reports API.
+- Performance with many organizations in one database is untested.
+
+## Performance
+- App reads and rebuilds turn nested loops off to work around bad row estimates on the JSON-backed views; materializing those views would remove the need. The property manager dashboard is about 1s slower for it.
 
 ## Hub conventions not yet taken
 - CI and quality gates (knip, jscpd), migration-order and squawk checks, gitleaks, fast-check property tests, config-as-code.

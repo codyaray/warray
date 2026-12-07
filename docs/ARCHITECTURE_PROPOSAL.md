@@ -125,6 +125,12 @@ Launch roles: **property manager, asset manager, accountant, leasing agent**. Fo
 
 This is a starting guess from the dashboards in the brief. Two things to decide: whether property managers see financials at all, and whether leasing agents ever see tenants (current residents). Permission checks live in the application and in RLS, and tenant PII columns are separate permissions (ADR 0001 section 8), since RLS does not filter columns. Free Supabase Auth is enough (invite-only, email); Forte staff would sign in with email magic link or password and optional MFA.
 
+### Built so far (2026-12-06)
+
+- **Organizations** (one per customer) in one pooled database. Isolation is row-level security on every table plus `security_invoker` views; the app runs as `ream_app` with `app.org_id` set per transaction.
+- **Roles**: the four above plus admin, several per person. Pages and write actions ask for a permission (`src/lib/auth/permissions.ts`, which now holds the matrix). Admins can view the app as any role.
+- **Not built**: sign-in, property-level grants, column-level PII limits (`docs/TODO.md`).
+
 ## 10. Decisions recorded and open items
 
 **Decided (2026-12-04)**

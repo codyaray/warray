@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { Breadcrumb, Callout, Card } from "@/components/ui";
 import { costRules } from "@/lib/metrics/costs";
 import { addRule, deleteRule } from "../actions";
@@ -10,6 +11,7 @@ const FIELDS: [string, string][] = [
 ];
 
 export default async function RulesPage() {
+  await requirePermission("cost_rules.write");
   const rules = await costRules();
   return (
     <>

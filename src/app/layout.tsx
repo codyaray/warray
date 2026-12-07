@@ -5,6 +5,8 @@ import AppHeader from "@/components/AppHeader";
 import AppNavigation from "@/components/AppNavigation";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { ScopePicker } from "@/components/ScopePicker";
+import { SessionSwitcher } from "@/components/SessionSwitcher";
+import { getSession } from "@/lib/auth/session";
 import { periodOptions } from "@/lib/period";
 import { getPeriod } from "@/lib/period-server";
 import { ShortcutsHelpButton } from "@/components/ShortcutsHelpButton";
@@ -17,22 +19,25 @@ import { defaultScopeId, getScope, scopeOptions } from "@/lib/scope";
 import { ThemeProvider } from "./providers/ThemeProvider";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "REAM", description: "Warray Ventures real estate dashboards" };
+export const metadata: Metadata = { title: "REAM", description: "Real estate dashboards on AppFolio data" };
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [options, scope, defaultId, period] = await Promise.all([scopeOptions(), getScope(), defaultScopeId(), getPeriod()]);
+  // No redirect here: /no-access renders inside this layout, so someone with no organization must still get a shell.
+  const session = await getSession();
+  const [picker, period] = await Promise.all([session ? Promise.all([scopeOptions(), getScope(), defaultScopeId()]) : null, getPeriod()]);
   const stored = (await cookies()).get(NAV_MODE_COOKIE)?.value;
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <div className="relative flex h-dvh overflow-clip bg-canvas dark:bg-slate-950">
-            <AppNavigation navMode={isNavMode(stored) ? stored : null} />
+            <AppNavigation navMode={isNavMode(stored) ? stored : null} roles={session?.roles ?? []} />
             <div className="flex flex-col flex-1 min-w-0">
               <ShortcutsProvider>
                 <AppHeader>
-                  <ScopePicker options={options} selectedId={scope.id} defaultId={defaultId} />
+                  {session && <SessionSwitcher orgs={session.orgs} orgId={session.orgId} viewingAs={session.viewingAs} canViewAs={session.canViewAs} />}
+                  {picker && <ScopePicker options={picker[0]} selectedId={picker[1].id} defaultId={picker[2]} />}
                   <PeriodPicker options={periodOptions()} selectedId={period.id} />
                   <ShortcutsHelpButton />
                   <ThemeToggle />

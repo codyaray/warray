@@ -1,9 +1,9 @@
-// Import AppFolio Reports API rows for ONE property group into Bronze (bronze.appfolio_report_rows).
+// Import AppFolio Reports API rows for ONE property group of ONE organization into Bronze (bronze.appfolio_report_rows).
 // Read-only against AppFolio. Idempotent: rows are keyed by (report, scope, content hash), so a
 // second run only moves last_seen_*. Prints counts only, never row values.
 //
 //   node --env-file=.env.prod --env-file=.env.local scripts/appfolio-import.ts --group <id> \
-//        [--since 2021-01] [--only general_ledger,rent_roll] [--resume]
+//        [--org <slug>] [--since 2021-01] [--only general_ledger,rent_roll] [--resume]
 //
 // .env.local is listed last so its DATABASE_URL (the local database) wins over any in .env.prod.
 
@@ -129,9 +129,20 @@ const db = new pg.Client({ connectionString: DATABASE_URL });
 await db.connect();
 let allowedProperties: Set<string> | null = null;
 
+// This script connects as the table owner, which row-level security does not limit: every statement that reads Bronze
+// must name the organization. Inserts take it from app.org_id, set here for the whole session.
+const orgs = (await db.query<{ id: string; slug: string }>("select id, slug from app.orgs order by slug")).rows;
+const wanted = arg("org");
+const org = wanted ? orgs.find((o) => o.slug === wanted) : orgs.length === 1 ? orgs[0] : undefined;
+// The credentials in the environment belong to one customer, so with several organizations never guess which.
+if (!org) fail(`Pass --org <slug>: ${orgs.map((o) => o.slug).join(", ")}`);
+const ORG = org.id;
+await db.query("select set_config('app.org_id', $1, false)", [ORG]);
+
 async function loadAllowedProperties(): Promise<void> {
   const r = await db.query(
-    "select distinct payload->>'property_id' as id from bronze.appfolio_report_rows where report = 'property_directory'",
+    "select distinct payload->>'property_id' as id from bronze.appfolio_report_rows where report = 'property_directory' and org_id = $1",
+    [ORG],
   );
   allowedProperties = new Set(r.rows.map((x: { id: string }) => x.id));
 }
@@ -167,7 +178,7 @@ async function runJob(job: Job): Promise<{ fetched: number; stored: number; drop
         await db.query(
           `insert into bronze.appfolio_report_rows (report, scope, row_hash, payload, first_seen_run_id, last_seen_run_id)
            select $1, $2, e->>'h', e->'p', $3, $3 from jsonb_array_elements($4::jsonb) e
-           on conflict (report, scope, row_hash) do update set last_seen_run_id = excluded.last_seen_run_id, last_seen_at = now()`,
+           on conflict (org_id, report, scope, row_hash) do update set last_seen_run_id = excluded.last_seen_run_id, last_seen_at = now()`,
           [job.report, job.scope, runId, JSON.stringify(chunk)],
         );
         stored += chunk.length;
@@ -190,12 +201,12 @@ async function runJob(job: Job): Promise<{ fetched: number; stored: number; drop
 const jobs = buildJobs();
 const resume = process.argv.includes("--resume");
 const currentMonth = today.slice(0, 7);
-console.log(`${jobs.length} calls planned for property group ${GROUP}${resume ? " (resuming)" : ""}`);
+console.log(`${jobs.length} calls planned for ${org.slug}, property group ${GROUP}${resume ? " (resuming)" : ""}`);
 await loadAllowedProperties();
 let failures = 0;
 for (const [i, job] of jobs.entries()) {
   if (resume && job.scope !== today && job.scope !== currentMonth) {
-    const done = await db.query("select 1 from bronze.sync_runs where report=$1 and scope=$2 and status='ok' and (params #>> '{properties,property_groups_ids,0}') is not distinct from $3 limit 1", [job.report, job.scope, job.report === "chart_of_accounts" ? null : GROUP]);
+    const done = await db.query("select 1 from bronze.sync_runs where report=$1 and scope=$2 and status='ok' and (params #>> '{properties,property_groups_ids,0}') is not distinct from $3 and org_id=$4 limit 1", [job.report, job.scope, job.report === "chart_of_accounts" ? null : GROUP, ORG]);
     if (done.rowCount) continue;
   }
   try {
@@ -208,7 +219,7 @@ for (const [i, job] of jobs.entries()) {
     console.error(`[${i + 1}/${jobs.length}] ${job.report} ${job.scope || "-"}: FAILED ${(e as Error).message}`);
   }
 }
-await db.query("select silver.refresh_all()"); // materialized Silver tables
+await db.query("select silver.refresh_all($1)", [ORG]); // this organization's derived tables
 await db.end();
 console.log(failures ? `done with ${failures} failed calls (re-run with --resume)` : "done");
 process.exit(failures ? 1 : 0);

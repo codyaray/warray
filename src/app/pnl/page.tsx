@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Chart } from "@/components/Chart";
 import { FixedCostsCard } from "@/components/FixedCosts";
@@ -20,6 +21,7 @@ const usd = (v: number) => fmt(v, "usd");
 const sum = (lines: PnlLine[], pred: (l: PnlLine) => boolean) => lines.filter(pred).reduce((s, l) => s + l.amount, 0);
 
 export default async function PnlPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await requirePermission("financials.read");
   const sp = await searchParams;
   const period = await getPeriod(sp.period);
   const scope = await getScope(sp.e);
@@ -78,7 +80,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
       <>
         <Breadcrumb items={crumbItems} />
         <div className="page-head"><h1>{GROUP_LABELS[group]}{isEntity ? ` · ${scope.label}` : ""}</h1></div>
-        <p className="sub">{period.label}. {isEntity ? "This property or portfolio against the other Warray properties, per unit per year." : "Across the selected properties."}</p>
+        <p className="sub">{period.label}. {isEntity ? "This property or portfolio against your other properties, per unit per year." : "Across the selected properties."}</p>
         <div className="tiles">
           <Tile href="#pivot-total" label={`${GROUP_LABELS[group]}, ${period.label}`} value={usd(total)} note={`${usd((total / (drv ? drv.entUnits : eu)) * yr)} per unit per year`} />
           {drv && <Tile href="#accounts-total" label="Above (+) or below (−) the other properties" value={`${totalGap >= 0 ? "+" : "−"}${usd(Math.abs(totalGap))}`} status={totalGap > 2000 ? "serious" : totalGap < -2000 ? "good" : undefined}

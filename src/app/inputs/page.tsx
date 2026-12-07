@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { Callout, Card } from "@/components/ui";
 import { query } from "@/lib/db";
 import { portfolioData } from "@/lib/metrics/portfolio";
@@ -13,6 +14,7 @@ const F = ({ id, name, label, value, type = "text", step, hint }: { id: number; 
 );
 
 export default async function InputsPage() {
+  await requirePermission("investments.write");
   const { props, settings } = await portfolioData(null);
   const SHOWN = ["cap_rate_low", "cap_rate_high", "target_ltv", "target_dscr", "market_rate", "appreciation_rate", "land_share", "tax_rate"];
   const thresholds = (await query<{ key: string; value: number | null; note: string | null }>("select key, value, note from app.settings order by key")).filter((r) => !SHOWN.includes(r.key));

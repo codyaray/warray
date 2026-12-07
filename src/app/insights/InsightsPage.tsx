@@ -1,3 +1,4 @@
+import { can, type Role } from "@/lib/auth/permissions";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt, monthLabel } from "@/lib/format";
@@ -15,10 +16,12 @@ export type InsightTab = (typeof INSIGHT_TABS)[number]["id"];
 
 const usd = (v: number) => fmt(v, "usd");
 
-export default async function InsightsPage({ tab }: { tab: InsightTab }) {
+export default async function InsightsPage({ tab, roles }: { tab: InsightTab; roles: Role[] }) {
+  const money = can(roles, "financials.read");
+  const upkeep = can(roles, "maintenance.read");
   const scope = await getScope();
   const [inc, units, rates, issues, capex] = await Promise.all([
-    expenseIncreases(scope.ids), repeatUnits(scope.ids), buildingRates(scope.ids), recurringIssues(scope.ids), capexCandidates(scope.ids),
+    money ? expenseIncreases(scope.ids) : [], upkeep ? repeatUnits(scope.ids) : [], upkeep ? buildingRates(scope.ids) : [], upkeep ? recurringIssues(scope.ids) : [], money ? capexCandidates(scope.ids) : [],
   ]);
   const utilityHits = inc.filter((r) => r.utility);
   const extra = inc.reduce((s, r) => s + r.extra_per_year, 0);
@@ -98,7 +101,7 @@ export default async function InsightsPage({ tab }: { tab: InsightTab }) {
       <div className="page-head"><h1>Insights</h1></div>
       <p className="sub">Patterns worth a look: costs rising against their history, units and buildings that keep generating requests, and repairs that may be a capital job in disguise.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
-      <Tabs basePath={INSIGHT_BASE} initialTab={tab} key={tab} tabs={INSIGHT_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
+      <Tabs basePath={INSIGHT_BASE} initialTab={tab} key={tab} tabs={INSIGHT_TABS.filter((x) => (x.id === "maintenance" ? upkeep : money)).map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Breadcrumb, Callout, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt, monthLabel } from "@/lib/format";
@@ -10,6 +11,7 @@ const usd = (v: number) => fmt(v, "usd");
 
 // Where a bar in "Bills entered, paid vs still unpaid" lands: the bill lines behind that month, unpaid ones first.
 export default async function BillsPage({ searchParams }: { searchParams: Promise<{ month?: string; show?: string }> }) {
+  await requirePermission("financials.read");
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : new Date().toISOString().slice(0, 7);
   const onlyUnpaid = sp.show !== "all";

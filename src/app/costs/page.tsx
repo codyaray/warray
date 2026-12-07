@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -11,6 +12,7 @@ const usd = (v: number) => fmt(v, "usd");
 const detail = (type: string) => `/costs/detail?type=${encodeURIComponent(type)}`;
 
 export default async function CostsPage() {
+  await requirePermission("financials.read");
   const scope = await getScope();
   const period = await getPeriod();
   const [rows, loose] = await Promise.all([costSummary(scope.ids, period), unclassified(scope.ids, period)]);

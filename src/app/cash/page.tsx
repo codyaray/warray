@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -11,6 +12,7 @@ const usd = (v: number) => fmt(v, "usd");
 const months = (v: number | null) => (v === null ? "n/a" : `${v.toFixed(1)} mo`);
 
 export default async function CashPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
+  await requirePermission("financials.read");
   const { e } = await searchParams;
   const scope = await getScope(e);
   const isEntity = !!e && !scope.isAll;

@@ -32,9 +32,8 @@ export async function coverageData(ids: number[] | null) {
         (select count(*)::int from silver.work_orders where extract(year from created_on) = y and ${sc}) work_orders,
         (select count(*)::int from silver.bills where extract(year from bill_date) = y and ${sc}) bills
       from generate_series(2021, extract(year from current_date)::int) y order by y`, ids),
-    query<{ db_size: string; bronze_rows: number; last_ok: string | null; runs: number }>(`
-      select pg_size_pretty(pg_database_size(current_database())) db_size,
-             (select count(*)::int from bronze.appfolio_report_rows) bronze_rows,
+    query<{ bronze_rows: number; last_ok: string | null; runs: number }>(`
+      select (select count(*)::int from bronze.appfolio_report_rows) bronze_rows,
              (select max(finished_at)::text from bronze.sync_runs where status = 'ok') last_ok,
              (select count(*)::int from bronze.sync_runs where status = 'ok') runs`),
   ]);

@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 const usd = (v: number) => fmt(v, "usd2");
 
 export default async function JobDetail({ searchParams }: { searchParams: Promise<{ key?: string }> }) {
+  await requirePermission("maintenance.read");
   const { key = "" } = await searchParams;
   const { job, lines, unbilled } = await jobByKey(key);
   if (!job) notFound();

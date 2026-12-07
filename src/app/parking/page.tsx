@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -10,6 +11,7 @@ const usd = (v: number) => fmt(v, "usd");
 const pct = (v: number) => fmt(v, "pct");
 
 export default async function ParkingPage() {
+  await requirePermission("rent.read");
   const scope = await getScope();
   const [groups, items, income, units] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids)]);
   const total = groups.reduce((s, g) => s + g.items, 0);

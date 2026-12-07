@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import JobDetail from "@/app/jobs/detail/page";
 
+vi.mock("@/lib/auth/session", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/app/jobs/actions", () => ({ nameJob: vi.fn() }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), useRouter: () => ({ push: vi.fn() }), usePathname: () => "/jobs/detail", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/metrics/jobs", () => ({

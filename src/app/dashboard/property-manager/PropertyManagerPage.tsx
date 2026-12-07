@@ -1,3 +1,5 @@
+import { can } from "@/lib/auth/permissions";
+import { requireSession } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile, WatchList, type Status } from "@/components/ui";
@@ -9,8 +11,9 @@ import { getScope } from "@/lib/scope";
 import { PM_BASE, PM_TABS, type PmTab } from "./tabs";
 
 export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
+  const money = can((await requireSession()).roles, "financials.read");
   const scope = await getScope();
-  const [d, watch] = await Promise.all([propertyData(scope.ids), watchList(scope.ids)]);
+  const [d, watch] = await Promise.all([propertyData(scope.ids), money ? watchList(scope.ids) : null]);
   const t = d.tiles;
   const occ = pct(t.occupied, t.units);
   const occStatus: Status | undefined = occ === null ? undefined : occ >= 95 ? "good" : occ >= 90 ? "warning" : "serious";
@@ -45,7 +48,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
     overview: (
       <>
         <div className="tiles">{tOcc}{tColl}{tUnpaid}{tLeases}{tWo}{tTurn}</div>
-        <div className="cards" style={{ marginTop: 8 }}>{cOcc}{cColl}<WatchList items={watch} /></div>
+        <div className="cards" style={{ marginTop: 8 }}>{cOcc}{cColl}{watch && <WatchList items={watch} />}</div>
         <p className="more">More on the other tabs: delinquency aging and former-tenant balances, work orders and turns, lease expirations and the property scorecard.</p>
       </>
     ),

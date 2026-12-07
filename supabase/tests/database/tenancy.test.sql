@@ -1,0 +1,68 @@
+-- Organization isolation. Two made-up organizations that reuse the same AppFolio ids, as two real accounts would.
+begin;
+create extension if not exists pgtap;
+select plan(17);
+
+select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
+
+create function pg_temp.import(p_org uuid, p_report text, p_payload jsonb) returns void language plpgsql as $$
+declare
+  run bigint;
+begin
+  insert into bronze.sync_runs (org_id, report, params, status) values (p_org, p_report, '{}', 'ok') returning id into run;
+  insert into bronze.appfolio_report_rows (org_id, report, row_hash, payload, first_seen_run_id, last_seen_run_id)
+  values (p_org, p_report, md5(p_payload::text), p_payload, run, run);
+end $$;
+
+-- The same chart of accounts and ledger row in both: identical source rows must not collide.
+select pg_temp.import(o, 'chart_of_accounts', '{"gl_account_id":"1","number":"6171","account_name":"Water","account_type":"Expense"}')
+from unnest(array[:'a', :'b']::uuid[]) o;
+select pg_temp.import(o, 'general_ledger', '{"txn_id":"1","txn_detail_id":"1","account_id":"1","property_id":"1","post_date":"2000-01-01","debit":"100.00"}')
+from unnest(array[:'a', :'b']::uuid[]) o;
+select pg_temp.import(:'a', 'property_directory', '{"property_id":"1","property_name":"A Building","units":"2"}');
+select pg_temp.import(:'b', 'property_directory', '{"property_id":"1","property_name":"B Building","units":"4"}');
+select silver.refresh_all(:'a');
+select silver.refresh_all(:'b');
+
+select is_empty('select * from app.tenancy_violations()', 'every table has row-level security and every view is security_invoker');
+
+set role ream_app;
+select set_config('app.org_id', '', true) \g /dev/null
+select is((select count(*)::int from silver.properties), 0, 'no organization set: nothing from views');
+select is((select count(*)::int from silver.gl_lines), 0, 'no organization set: nothing from derived tables');
+select is((select count(*)::int from bronze.appfolio_report_rows), 0, 'no organization set: nothing from Bronze');
+
+select set_config('app.org_id', :'a', true) \g /dev/null
+select results_eq('select property_name from silver.properties', array['A Building'], 'A sees only its property');
+select is((select count(*)::int from gold.pnl_monthly), 1, 'metrics through views and derived tables hold one organization');
+select is((select sum(amount) from gold.pnl_monthly), 100::numeric, 'and are not doubled by the other organization');
+select is((select count(*)::int from app.orgs), 1, 'A cannot list other organizations');
+
+select throws_ok(
+  format('insert into app.job_names (org_id, job_key, name) values (%L, %L, %L)', :'b', 'wo:1', 'x'),
+  '42501', null, 'A cannot write into B');
+update app.settings set value = 99 where key = 'target_ltv';
+select lives_ok($$ select gold.refresh_cost_lines() $$, 'the app may rebuild its own cost lines');
+select throws_ok(format('select silver.rebuild(%L)', :'b'), '42501', null, 'but not anyone else''s derived tables');
+select throws_ok('select app.create_org(''test-c'', ''C'')', '42501', null, 'nor create organizations');
+
+select set_config('app.org_id', :'b', true) \g /dev/null
+select results_eq('select property_name from silver.properties', array['B Building'], 'B sees only its property');
+select is((select value from app.settings where key = 'target_ltv'), 75::numeric, 'A''s change did not touch B');
+select is((select count(*)::int from gold.cost_lines), 1, 'A''s rebuild left B''s cost lines alone');
+reset role;
+
+select is(
+  (select count(*)::int from app.settings where org_id = :'b'),
+  (select count(*)::int from app.setting_defaults),
+  'a new organization starts with every default setting');
+
+-- `create or replace view` silently drops security_invoker; the guard has to notice.
+create or replace view silver.loans as
+select silver.big(payload->>'loan_id') as loan_id, silver.big(payload->>'property_id') as property_id, payload->>'vendor' as lender,
+       silver.money(payload->>'interest_rate') as interest_rate, silver.dt(payload->>'maturity_date') as maturity_date
+from bronze.current_rows where report = 'loans';
+select results_eq('select object from app.tenancy_violations()', array['silver.loans'], 'a replaced view is reported');
+
+select * from finish(true);
+rollback;

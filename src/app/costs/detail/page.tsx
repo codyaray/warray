@@ -1,3 +1,4 @@
+import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -13,6 +14,7 @@ const usd = (v: number) => fmt(v, "usd");
 type SP = { type?: string; class?: string; job?: string; e?: string; period?: string };
 
 export default async function CostDetail({ searchParams }: { searchParams: Promise<SP> }) {
+  await requirePermission("financials.read");
   const sp = await searchParams;
   const type = sp.type ?? "";
   const opexOnly = sp.class === "opex"; // arrived from the P&L: count only what the P&L counts
