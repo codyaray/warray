@@ -49,3 +49,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - CI and quality gates (knip, jscpd), migration-order and squawk checks, gitleaks, fast-check property tests, config-as-code.
 - CI, branch protection and PR-based shipping (`.claude/rules/ship-via-pr.md` describes the target; until then commits go straight to `main`).
 - Repository name: `warray` for now; brainstorm and rename later.
+
+## Shared setup
+- Other repos do not have the worktree cleanup yet: only repos with `.claude/shared-rules.json` are synced. Each needs that manifest and a run of the sync script.
+- Decide whether the shared rules repo becomes a general shared framework (rules, synced files, and a package for the code now copied from Hub). Deferred because it means a rename and a packaging choice.
