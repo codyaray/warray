@@ -46,7 +46,7 @@ describe("db-core", () => {
   });
 
   it("looks memberships up on the other login", async () => {
-    await (await import("@/lib/db-core")).lookup("select * from app.list_orgs()");
+    await (await import("@/lib/db-core")).lookup("select * from app.memberships_for('ada@example.com')");
     expect(log.map((l) => l.url)).toEqual([AUTH]);
   });
 

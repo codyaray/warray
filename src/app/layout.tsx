@@ -6,7 +6,9 @@ import AppNavigation from "@/components/AppNavigation";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { ScopePicker } from "@/components/ScopePicker";
 import { SessionSwitcher } from "@/components/SessionSwitcher";
-import { getSession } from "@/lib/auth/session";
+import { SignOutButton } from "@/components/SignOutButton";
+import { devUser } from "@/lib/auth/identity";
+import { getEmail, getSession } from "@/lib/auth/session";
 import { periodOptions } from "@/lib/period";
 import { firstLedgerMonth, getPeriod } from "@/lib/period-server";
 import { ShortcutsHelpButton } from "@/components/ShortcutsHelpButton";
@@ -24,6 +26,18 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // No redirect here: /no-access renders inside this layout, so someone with no organization must still get a shell.
+  const email = await getEmail();
+  if (!email) {
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <body>
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+            <main className="min-h-dvh bg-canvas dark:bg-slate-950">{children}</main>
+          </ThemeProvider>
+        </body>
+      </html>
+    );
+  }
   const session = await getSession();
   const [picker, period] = await Promise.all([session ? Promise.all([scopeOptions(), getScope(), defaultScopeId(), firstLedgerMonth()]) : null, getPeriod()]);
   const stored = (await cookies()).get(NAV_MODE_COOKIE)?.value;
@@ -41,6 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   {picker && <PeriodPicker options={periodOptions()} selectedId={period.id} firstMonth={picker[3]} />}
                   <ShortcutsHelpButton />
                   <ThemeToggle />
+                  {!devUser() && <SignOutButton email={email} />}
                 </AppHeader>
                 <ShortcutsLayout>
                   <main className="min-w-0 flex-1 overflow-auto p-4">{children}</main>

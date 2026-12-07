@@ -53,7 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
         </Card>
       </div>
-      <Callout><b>No invitations yet.</b> Adding someone records their role; it sends no email and gives them no way to sign in until sign-in is built.</Callout>
+      <Callout><b>No invitation email.</b> Adding someone lets them sign in with that address; tell them yourself. Removing them takes effect on their next page.</Callout>
     </>
   );
 }

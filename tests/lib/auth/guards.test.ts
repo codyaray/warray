@@ -8,9 +8,10 @@ const APP = path.resolve(import.meta.dirname, "../../../src/app");
 const files = (readdirSync(APP, { recursive: true }) as string[]).map((f) => f.split(path.sep).join("/"));
 const source = (f: string) => readFileSync(path.join(APP, f), "utf8");
 
-const OPEN_PAGES = ["no-access/page.tsx"];
-// Not tied to a permission: a display preference, and the switcher, which checks membership itself.
-const OPEN_ACTIONS = ["actions/nav-mode.ts", "actions/session.ts"];
+// Seen before signing in, or when there is nothing to see.
+const OPEN_PAGES = ["no-access/page.tsx", "login/page.tsx", "auth/confirm/page.tsx"];
+// Not tied to a permission: a display preference, the switcher (which checks membership itself) and signing in.
+const OPEN_ACTIONS = ["actions/nav-mode.ts", "actions/session.ts", "login/actions.ts"];
 
 describe("access guards", () => {
   const pages = files.filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f) && !OPEN_PAGES.includes(f));

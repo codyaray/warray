@@ -1,28 +1,43 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { can, type Permission } from "@/lib/auth/permissions";
+import { devUser, emailFromClaims } from "@/lib/auth/identity";
+import { can, homeFor, type Permission } from "@/lib/auth/permissions";
 import { resolveSession, type Membership, type Session } from "@/lib/auth/resolve";
+import { serverAuth } from "@/lib/auth/server-client";
 import { ORG_COOKIE, VIEW_AS_COOKIE } from "@/lib/auth/session-cookies";
+import { assertEmailsAreConfirmed } from "@/lib/auth/supabase";
 import { lookup } from "@/lib/db-core";
 
-// THERE IS NO SIGN-IN YET. This file is where it goes: replace `memberships()` with the signed-in user's rows. Until
-// then the app is for the local operator only (db-core refuses a non-local database):
-//   - REAM_DEV_USER_EMAIL set: act as that person, with their rows in app.memberships
-//   - unset: admin of every organization
-async function memberships(): Promise<Membership[]> {
-  if (process.env.VERCEL) throw new Error("REAM has no sign-in yet and must not be deployed.");
-  const email = process.env.REAM_DEV_USER_EMAIL;
-  if (email) return lookup<Membership>("select org_id, org_name, role from app.memberships_for($1)", [email]);
-  return lookup<Membership>("select org_id, org_name, 'admin' as role from app.list_orgs()");
-}
-
-export const getSession = cache(async (): Promise<Session | null> => {
-  const jar = await cookies();
-  return resolveSession(await memberships(), jar.get(ORG_COOKIE)?.value, jar.get(VIEW_AS_COOKIE)?.value);
+/** The signed-in person's address, member or not. */
+export const getEmail = cache(async (): Promise<string | null> => {
+  const dev = devUser();
+  if (dev) return dev;
+  await assertEmailsAreConfirmed();
+  const { data } = await (await serverAuth()).auth.getClaims(); // verifies the token; the cookie alone proves nothing
+  return emailFromClaims(data?.claims);
 });
 
+/** Looked up on every request, so removing a member takes effect at once. */
+export const membershipsFor = (email: string) =>
+  lookup<Membership>("select org_id, org_name, role from app.memberships_for($1)", [email]);
+
+export const getSession = cache(async (): Promise<Session | null> => {
+  const email = await getEmail();
+  if (!email) return null;
+  const jar = await cookies();
+  return resolveSession(await membershipsFor(email), jar.get(ORG_COOKIE)?.value, jar.get(VIEW_AS_COOKIE)?.value);
+});
+
+/** Where to send someone who has just signed in. */
+export async function landingFor(email: string): Promise<string> {
+  const wanted = (await cookies()).get(ORG_COOKIE)?.value;
+  const session = resolveSession(await membershipsFor(email), wanted, undefined);
+  return session ? homeFor(session.roles) : "/no-access";
+}
+
 export async function requireSession(): Promise<Session> {
+  if (!(await getEmail())) redirect("/login");
   return (await getSession()) ?? redirect("/no-access");
 }
 

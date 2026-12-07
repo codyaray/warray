@@ -26,12 +26,16 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
 
 ## Access
-- **Sign-in is not built.** Roles and organizations are enforced, but identity is the local operator or `REAM_DEV_USER_EMAIL` (`src/lib/auth/session.ts`). Do not deploy until this exists.
+- **Hosting is not set up**, so sign-in works against the local stack only (`db-core` refuses any other database). Deploying needs a hosted Supabase project with the `config.toml` auth settings and `supabase/templates/sign_in.html` applied (email confirmation on), an SMTP sender, the env vars declared in `config/env-vars.ts`, and security headers.
+- Sign-in rate limits are Supabase's, counted per IP address, and every request comes from the app server: one person can use up everyone's allowance. Before hosting, forward the visitor's address or add a captcha.
+- Anyone with the public key can register a password for any address. The app ignores password sessions (`src/lib/auth/identity.ts`); turn password sign-up off if the hosted project allows it.
+- No second factor; offer one for admins before other customers.
+- After signing in you land on your dashboard, not the page you first asked for.
 - Property-level grants: a member sees every property in their organization. Forte staff were to be limited to one property group.
 - Column-level limits: "no contact PII" for asset managers and accountants is not enforced (no page shows contact details today).
 - Role matrix (`src/lib/auth/permissions.ts`) is the draft from the architecture doc: confirm that property managers see no financials and leasing agents see no residents.
 - Links to pages a role cannot open still show on dashboards; they land on "No access".
-- Members and the organization name are managed at `/settings`; creating an organization is still `scripts/org.ts`. Role changes are not audit-logged, and there are no email invitations.
+- Members and the organization name are managed at `/settings`; creating an organization is still `scripts/org.ts`. Role changes and sign-ins are not audit-logged, and there are no email invitations.
 
 ## Before offering REAM to other AppFolio users
 - **Chart of accounts is hardcoded to one account's numbering** (4100 rent, 6121/6122/6124 debt, 1150-1170 cash, expense-group ranges, "due to forte", "Forte card"). Another customer's numbers would be wrong, silently. Make the mapping per organization.

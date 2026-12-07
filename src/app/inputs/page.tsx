@@ -69,7 +69,7 @@ export default async function InputsPage() {
         ))}
         <p style={{ margin: "12px 0" }}><button type="submit" className="btn">Save inputs</button></p>
       </form>
-      <Callout><b>Local only.</b> These are stored in the local database table <code>app.property_inputs</code>, never in the code or the repository. There is no sign-in yet, so anyone who can open this page can change them.</Callout>
+      <Callout><b>Local only.</b> These are stored in the local database table <code>app.property_inputs</code>, never in the code or the repository.</Callout>
     </>
   );
 }
