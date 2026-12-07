@@ -2,17 +2,16 @@
 // Read-only against AppFolio. Idempotent: rows are keyed by (report, scope, content hash), so a
 // second run only moves last_seen_*. Prints counts only, never row values.
 //
-//   node --env-file=.env.prod --env-file=.env.local scripts/appfolio-import.ts --group <id> \
+//   node --env-file=.env.local scripts/appfolio-import.ts --group <id> \
 //        [--org <slug>] [--since 2021-01] [--only general_ledger,rent_roll] [--resume]
 //
-// .env.local is listed last so its DATABASE_URL (the local database) wins over any in .env.prod.
+// Credentials are the organization's saved ones (/settings/appfolio). With one organization and none saved, those in the
+// environment are used: add --env-file=.env.prod BEFORE .env.local, so the local DATABASE_URL wins.
 
 import { createHash } from "node:crypto";
 import pg from "pg";
+import { appfolioOrigin, loadCredentials, nextPageUrl } from "../src/lib/appfolio-credentials.ts";
 
-const SUBDOMAIN = process.env.APPFOLIO_DATABASE_SUBDOMAIN ?? "";
-const CLIENT_ID = process.env.APPFOLIO_CLIENT_ID ?? "";
-const CLIENT_SECRET = process.env.APPFOLIO_CLIENT_SECRET ?? "";
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
 const MIN_GAP_MS = 2300; // the reported limit is 7 calls per 15 s; next_page_url calls are not limited
 
@@ -26,13 +25,11 @@ function fail(msg: string): never {
 }
 
 const GROUP = arg("group") ?? process.env.APPFOLIO_PROPERTY_GROUP_ID ?? "";
-if (!/^[a-z0-9-]+$/i.test(SUBDOMAIN) || !CLIENT_ID || !CLIENT_SECRET) fail("AppFolio env vars missing (see .env.example).");
 if (!/^\d+$/.test(GROUP)) fail("Pass --group <property group id> (or set APPFOLIO_PROPERTY_GROUP_ID).");
 if (!DATABASE_URL) fail("DATABASE_URL is missing.");
 const local = /@(127\.0\.0\.1|localhost)[:/]/.test(DATABASE_URL);
 if (!local && !process.argv.includes("--allow-remote")) fail("DATABASE_URL is not local. Pass --allow-remote to import into a hosted database.");
 
-const AUTH = `Basic ${Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString("base64")}`;
 let lastCall = 0;
 async function throttle(): Promise<void> {
   const wait = lastCall + MIN_GAP_MS - Date.now();
@@ -131,12 +128,10 @@ let allowedProperties: Set<string> | null = null;
 
 // This script connects as the table owner, which row-level security does not limit: every statement that reads Bronze
 // must name the organization. Inserts take it from app.org_id, set here for the whole session.
-const orgs = (await db.query<{ id: string; slug: string }>("select id, slug from app.orgs order by slug")).rows;
-const wanted = arg("org");
-const org = wanted ? orgs.find((o) => o.slug === wanted) : orgs.length === 1 ? orgs[0] : undefined;
-// The credentials in the environment belong to one customer, so with several organizations never guess which.
-if (!org) fail(`Pass --org <slug>: ${orgs.map((o) => o.slug).join(", ")}`);
-const ORG = org.id;
+const chosen = await loadCredentials(db, arg("org"), process.env).catch((e: Error) => fail(e.message));
+const ORG = chosen.orgId;
+const { subdomain: SUBDOMAIN, clientId, clientSecret } = chosen.credentials;
+const AUTH = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`;
 await db.query("select set_config('app.org_id', $1, false)", [ORG]);
 
 async function loadAllowedProperties(): Promise<void> {
@@ -156,7 +151,7 @@ async function runJob(job: Job): Promise<{ fetched: number; stored: number; drop
   let fetched = 0, stored = 0, dropped = 0, pages = 0;
   const seen = new Map<string, number>();
   try {
-    let url = `https://${SUBDOMAIN}.appfolio.com/api/v2/reports/${job.report}.json`;
+    let url = `${appfolioOrigin(SUBDOMAIN)}/api/v2/reports/${job.report}.json`;
     let body: unknown = job.body;
     for (;;) {
       const page = await post(url, body, pages === 0);
@@ -184,7 +179,7 @@ async function runJob(job: Job): Promise<{ fetched: number; stored: number; drop
         stored += chunk.length;
       }
       if (!page.next) break;
-      url = page.next;
+      url = nextPageUrl(page.next, SUBDOMAIN);
       body = {}; // next_page_url calls take no filters
     }
     await db.query("update bronze.sync_runs set status='ok', finished_at=now(), pages=$2, rows_fetched=$3 where id=$1", [runId, pages, fetched]);
@@ -201,7 +196,7 @@ async function runJob(job: Job): Promise<{ fetched: number; stored: number; drop
 const jobs = buildJobs();
 const resume = process.argv.includes("--resume");
 const currentMonth = today.slice(0, 7);
-console.log(`${jobs.length} calls planned for ${org.slug}, property group ${GROUP}${resume ? " (resuming)" : ""}`);
+console.log(`${jobs.length} calls planned for ${chosen.slug} (credentials from the ${chosen.source}), property group ${GROUP}${resume ? " (resuming)" : ""}`);
 await loadAllowedProperties();
 let failures = 0;
 for (const [i, job] of jobs.entries()) {

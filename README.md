@@ -16,9 +16,12 @@ node --env-file=.env.local scripts/db-logins.ts   # the app's database logins an
 node --env-file=.env.local scripts/org.ts grant default <your email> admin   # first time only
 pnpm dev                         # http://127.0.0.1:3100
 
+# save the AppFolio credentials, encrypted, for the organization (or enter them at /settings/appfolio)
+node --env-file=.env.prod --env-file=.env.local scripts/org.ts set-appfolio default
+
 # find the property group, then import it into the local bronze schema
-node --env-file=.env.prod scripts/appfolio-discover.ts groups --match warray
-node --env-file=.env.prod --env-file=.env.local scripts/appfolio-import.ts --group <id> [--resume]
+node --env-file=.env.local scripts/appfolio-discover.ts groups --match warray
+node --env-file=.env.local scripts/appfolio-import.ts --group <id> [--resume]
 ```
 
 ## Signing in
@@ -38,7 +41,7 @@ node --env-file=.env.local scripts/org.ts rename default "<your organization>"
 node --env-file=.env.local scripts/org.ts grant <slug> <email> <role>   # admin, property_manager, asset_manager, accountant, leasing_agent
 ```
 
-With more than one organization, the importer needs `--org <slug>`.
+With more than one organization, the importer and discovery need `--org <slug>` and use only that organization's saved AppFolio credentials.
 
 ## Exploring the data
 
