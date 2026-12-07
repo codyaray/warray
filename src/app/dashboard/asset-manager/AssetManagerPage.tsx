@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { Chart } from "@/components/Chart";
 import { FixedCostsCard } from "@/components/FixedCosts";
 import { Tabs } from "@/components/Tabs";
@@ -150,6 +151,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
       <div className="page-head"><h1>Asset manager</h1></div>
       <p className="sub">How effectively are our investments performing? Cash basis, closed months only{last ? `, through ${last.month}` : ""}.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["rent_income", "interest", "principal", "operating_cash", "reserve_cash", "expense_groups"]} />
       <Tabs basePath={AM_BASE} initialTab={tab} key={tab} tabs={AM_TABS.map((x) => ({ id: x.id, label: x.label, content: panels[x.id] }))} />
     </>
   );

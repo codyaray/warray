@@ -51,6 +51,9 @@ insert into fixtures values
   ('rentable_items', '', '[{"property_id":"1","rentable_item_name":"Spot 1"}]');
 
 select pg_temp.import(o, f.report, f.scope, f.rows) from unnest(array[:'a', :'b']::uuid[]) o cross join fixtures f;
+insert into app.account_mapping (org_id, account_number, role, expense_group)
+select o, m.number, m.role, m.expense_group from unnest(array[:'a', :'b']::uuid[]) o
+cross join (values ('1150', 'operating_cash', null), ('4100', 'rent_income', null), ('6072', null, 'repairs_and_maintenance')) m(number, role, expense_group);
 insert into app.job_names (org_id, job_key, name) select o, 'wo:1', 'Fixed it' from unnest(array[:'a', :'b']::uuid[]) o;
 select silver.refresh_all(:'a');
 select silver.refresh_all(:'b');

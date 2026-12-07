@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Chart } from "@/components/Chart";
@@ -81,6 +82,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
         <Breadcrumb items={crumbItems} />
         <div className="page-head"><h1>{GROUP_LABELS[group]}{isEntity ? ` · ${scope.label}` : ""}</h1></div>
         <p className="sub">{period.label}. {isEntity ? "This property or portfolio against your other properties, per unit per year." : "Across the selected properties."}</p>
+        <MissingAccounts needs={["rent_income", "interest", "principal", "expense_groups"]} />
         <div className="tiles">
           <Tile href="#pivot-total" label={`${GROUP_LABELS[group]}, ${period.label}`} value={usd(total)} note={`${usd((total / (drv ? drv.entUnits : eu)) * yr)} per unit per year`} />
           {drv && <Tile href="#accounts-total" label="Above (+) or below (−) the other properties" value={`${totalGap >= 0 ? "+" : "−"}${usd(Math.abs(totalGap))}`} status={totalGap > 2000 ? "serious" : totalGap < -2000 ? "good" : undefined}
@@ -99,7 +101,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
               rowLink={(r) => (byProp ? q({ e: `p:${propId.get(r)}`, a: undefined }) : q({ a: r }))} colLink={(c) => (byProp ? q({ a: c }) : q({ e: `p:${propId.get(c)}`, a: undefined }))}
               cellLink={(r, c) => { const acct = byProp ? c : r; const bld = byProp ? r : c; return q({ e: `p:${propId.get(bld)}`, a: acct }); }} />
           </Card>
-          <Card id="makeup" title={`What makes up ${sp.a ?? GROUP_LABELS[group]}${isEntity ? ` at ${scope.label}` : ""}: ${usd(entries.bySource.reduce((t, r) => t + r.amount, 0))}`} desc="How the dollars were booked in the ledger. Journal entries are internal allocations and reimbursements (for example Forte credit-card charges moved to a building), so they have no vendor.">
+          <Card id="makeup" title={`What makes up ${sp.a ?? GROUP_LABELS[group]}${isEntity ? ` at ${scope.label}` : ""}: ${usd(entries.bySource.reduce((t, r) => t + r.amount, 0))}`} desc="How the dollars were booked in the ledger. Journal entries are internal allocations and reimbursements (for example management-company card charges moved to a building), so they have no vendor.">
             {sp.a && <p className="desc"><Link href={q({ a: undefined })} className="row-link">← all accounts in this category</Link></p>}
             <DataTable rows={entries.bySource.map((r) => ({ ...r, share: pct(r.amount, entries.bySource.reduce((t, x) => t + x.amount, 0)) }))}
               columns={[{ key: "source", label: "How it was booked" }, { key: "lines", label: "Lines", numeric: true }, { key: "amount", label: "Amount", numeric: true, format: usd }, { key: "share", label: "Share", numeric: true, format: (v: number | null) => fmt(v, "pct0") }]} />
@@ -190,6 +192,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
       <Breadcrumb items={crumbItems} />
       <div className="page-head"><h1>Profit & loss{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">{period.label}. Cash basis, as AppFolio books it. Click any line, row or month to go one level deeper.</p>
+      <MissingAccounts needs={["rent_income", "interest", "principal", "expense_groups"]} />
       <div className="seg no-print" role="group" aria-label="Group expenses by">
         <Link href={q({ view: undefined })} aria-current={!byCost}>AppFolio categories</Link>
         <Link href={q({ view: "cost" })} aria-current={byCost}>Cost types</Link>

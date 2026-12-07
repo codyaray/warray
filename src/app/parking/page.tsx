@@ -1,7 +1,9 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
+import { accountText } from "@/lib/metrics/accounts";
 import { parkingIncome, parkingUnits, rentableByType, rentableItems } from "@/lib/metrics/parking";
 import { getScope } from "@/lib/scope";
 
@@ -13,7 +15,7 @@ const pct = (v: number) => fmt(v, "pct");
 export default async function ParkingPage() {
   await requirePermission("rent.read");
   const scope = await getScope();
-  const [groups, items, income, units] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids)]);
+  const [groups, items, income, units, incomeAccount] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids), accountText("parking_income", "the parking income account")]);
   const total = groups.reduce((s, g) => s + g.items, 0);
   const rented = groups.reduce((s, g) => s + g.rented, 0);
   const rentedMonthly = groups.reduce((s, g) => s + g.rented_monthly, 0);
@@ -25,15 +27,16 @@ export default async function ParkingPage() {
       <div className="page-head"><h1>Parking and add-ons</h1></div>
       <p className="sub">Parking spots, garages and storage that AppFolio rents separately from the apartment (&quot;rentable items&quot;).</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["parking_income"]} />
       <div className="tiles" style={{ marginTop: 8 }}>
         <Tile label="Rentable items" value={fmt(total, "num")} note={`${rented} rented, ${total - rented} available`} />
         <Tile label="Rented" value={total ? pct((rented / total) * 100) : "n/a"} note="Share of items with someone renting them" />
         <Tile label="Listed rent, rented items" value={usd(rentedMonthly)} note="Per month, at the item's listed price" />
         <Tile label="Asking rent, unrented" value={usd(vacantAsking)} note="Per month if all were rented at the listed price" status={vacantAsking > 0 ? "warning" : "good"} />
-        <Tile label="Parking income, last month" value={usd(last)} note="Posted to account 4108 in the ledger" />
+        <Tile label="Parking income, last month" value={usd(last)} note={`Posted to ${incomeAccount} in the ledger`} />
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
-        <Card title="Parking income by month" desc="What the ledger posted to the Parking account (4108). Compare with the listed rent of rented items above.">
+        <Card title="Parking income by month" desc={`What the ledger posted to ${incomeAccount}. Compare with the listed rent of rented items above.`}>
           <Chart data={income} x="month" fmt="usd" series={[{ key: "income", label: "Parking income", kind: "bar" }]} />
         </Card>
         <Card title="By building and type" desc="Items that are free (priced $0) count as rented when assigned but add nothing to rent.">

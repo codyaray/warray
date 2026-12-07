@@ -1,18 +1,11 @@
+import { GROUP_LABELS } from "@/lib/accounts";
 import { query } from "@/lib/db";
 import { inScope, sq } from "@/lib/scope";
 import type { Period } from "@/lib/period";
 import type { PnlView } from "@/lib/pnl-view";
 import type { Monthly } from "./accountant";
 
-export const GROUP_LABELS: Record<string, string> = {
-  repairs_and_maintenance: "Repairs & maintenance",
-  unit_turns: "Unit turns",
-  utilities: "Utilities",
-  insurance_and_taxes: "Insurance & property tax",
-  management_and_leasing: "Management & leasing",
-  professional_and_admin: "Professional & admin",
-  other_operating: "Other operating",
-};
+export { GROUP_LABELS };
 export const GROUP_KEYS = Object.keys(GROUP_LABELS);
 
 const P = (ids: number[] | null, p: Period) => [ids, p.from, p.to];

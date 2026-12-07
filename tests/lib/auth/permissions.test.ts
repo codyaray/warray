@@ -19,6 +19,10 @@ describe("permissions", () => {
     for (const role of ROLES) expect(can([role], "org.manage")).toBe(role === "admin");
   });
 
+  it("shows the account mapping to admins only", () => {
+    for (const role of ROLES) expect(hrefs([role]).includes("/settings/accounts")).toBe(role === "admin");
+  });
+
   it("gives someone with two roles the union", () => {
     expect(can(["leasing_agent", "accountant"], "financials.read")).toBe(true);
     expect(can(["leasing_agent", "accountant"], "dashboard.leasing_agent")).toBe(true);

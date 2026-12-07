@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { Chart } from "@/components/Chart";
@@ -48,6 +49,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
       <Breadcrumb items={isEntity ? [{ label: "Cash flow", href: "/cash-flow" }, { label: scope.label }] : [{ label: "Cash flow" }]} />
       <div className="page-head"><h1>Cash flow{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">{period.label}. NOI, less mortgage interest and principal, less owner distributions. Cash basis.</p>
+      <MissingAccounts needs={["interest", "principal"]} />
 
       <div className="tiles">
         <Tile href={at("line-noi", "noi")} label="NOI" value={usd(noi)} note="Revenue − operating expenses. Click to see how in the P&L" />

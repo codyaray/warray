@@ -51,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/data", title: "Data coverage", icon: "🗄️", permission: "data.read" },
       { href: "/inputs", title: "Inputs", icon: "✏️", permission: "investments.write" },
       { href: "/settings", title: "Settings", icon: "⚙️", permission: "org.manage" },
+      { href: "/settings/accounts", title: "Account mapping", icon: "🗂️", permission: "org.manage" },
     ],
   },
 ];

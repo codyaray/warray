@@ -7,6 +7,7 @@ import { parsePeriod } from "@/lib/period";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/cash-flow", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth/session", () => ({ requirePermission: async () => ({ roles: [] }) }));
 vi.mock("@/components/Chart", () => ({ Chart: () => null }));
+vi.mock("@/components/MissingAccounts", () => ({ MissingAccounts: () => null }));
 vi.mock("@/components/ui", () => ({
   Breadcrumb: () => null, Callout: () => null, Card: () => null, DataTable: () => null,
   Tile: ({ label, value }: { label: string; value: string }) => <p>{`${label}: ${value}`}</p>,

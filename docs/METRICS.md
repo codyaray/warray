@@ -4,19 +4,44 @@
 
 All figures come from AppFolio's Reports API for the Warray property group, stored locally. The ledger is **cash basis**.
 
+## Account mapping
+
+Which account is which is set per organization (`app.account_mapping`, edited at `/settings/accounts`), never by account number in code. Names below such as "rent income" or "operating cash" mean the accounts mapped to that role; several accounts can share one.
+
+| Role | Used for |
+|---|---|
+| Rent income | Rent ledger, rent collected, the P&L rent line |
+| Parking income | Parking income on `/parking` |
+| Operating cash | Cash balances, cash movements, "paid from operating cash" |
+| Security-deposit cash, security deposits held | Deposit cash against the liability |
+| Reserve cash | Reserve balances |
+| Mortgage interest, principal | Debt service, DSCR, cash flow |
+| Lender escrow | Escrow balance and history, "paid from escrow", cash movements |
+| Capital asset | Building cost in the ledger; capital in cash movements |
+| Other capital account | Capital in cash movements only |
+| Mortgage loan | Loan proceeds shown on Inputs |
+| Management company card payable | "Paid by management card", repaying the card in cash movements |
+
+- **Class** of an account (`silver.accounts.account_class`): a rent, interest, principal or escrow role decides it; otherwise the AppFolio type does.
+- **Expense group**: mapped per expense account; with none it counts as Other operating.
+- **Missing mapping**: pages that depend on a role with no account in the chart, or on groups while an expense account has none, say so (`src/components/MissingAccounts.tsx`).
+- Saving the mapping rebuilds that organization's derived tables.
+
+## Definitions
+
 | Metric | Definition | Where |
 |---|---|---|
 | Physical occupancy | Units with an active tenancy at month-end ÷ units that existed (`created_on` ≤ month-end). Tenancy from `tenant_directory` move-in/move-out. | `gold.occupancy_monthly` |
 | Gross potential rent (GPR) | Sum of market rent of every unit that existed that month, vacant or not. **Uses today's market rent for all history** (AppFolio gives no market-rent history). | `src/lib/metrics/asset.ts` |
-| Gross scheduled rent | Rent charged to tenants (account 4100) in the month, from the per-tenant ledger. A ledger row belongs to the property of the unit at its address (the report has no ids and can leave the building name blank). | `gold.rent_ledger`, `gold.rent_collection_monthly` |
-| Rent collected | Payments applied to rent (account 4100) in the month. Equals GL rent receipts (checked on the Rent ledger page). | same |
+| Gross scheduled rent | Rent charged to tenants (rent income accounts) in the month, from the per-tenant ledger. A ledger row belongs to the property of the unit at its address (the report has no ids and can leave the building name blank). | `gold.rent_ledger`, `gold.rent_collection_monthly` |
+| Rent collected | Payments applied to rent (rent income accounts) in the month. Equals GL rent receipts (checked on the Rent ledger page). | same |
 | **Asset manager:** collected ÷ GPR | Rent collected ÷ gross potential rent. | Asset manager page |
 | **Property manager:** collected ÷ scheduled | Rent collected in the month ÷ gross scheduled rent. "To date" version: scheduled rent eventually paid, oldest balance first. | Property manager page |
 | Payment allocation | First in, first out per tenant ledger: a payment clears the oldest unpaid balance, then the current charge; any excess is prepaid. Computed from monthly totals, so it can differ from AppFolio's allocation of a single payment to a single charge. | `gold.rent_ledger` |
 | Current arrears | Unpaid rent (ending balance > 0) on ledgers with a charge or payment that month. | `gold.rent_collection_monthly.arrears_current` |
 | Former-tenant balances | Unpaid rent on ledgers with no charge or payment that month (past tenants). AppFolio's aging report omits these. | `balance_former_tenants` |
 | NOI | Revenue (Income and Other Income accounts) − operating expenses (AppFolio "Expense" accounts), cash basis. Debt, escrow, distributions and contributions are excluded. | `gold.pnl_monthly` |
-| DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (accounts 6121, 6121.01, 6122). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
+| DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (mapped roles). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
 
 ## Jobs
@@ -52,7 +77,7 @@ Listed with source and confidence in `src/lib/benchmarks.ts`. Metrics with no cr
 
 - **Drill-down.** Tiles, card headers, table rows and chart points link one level deeper (`href` on `Tile` and `Card`, `rowHref` on `DataTable`, `drill` on `Chart`). `/pnl` goes: all properties → portfolio or property (`?e=g:ID` or `?e=p:ID`) → expense category (`&g=...`) → accounts, month trend and the largest bills. At each level "why" compares the entity's spend per unit per year with every other Warray property; gap = (this − others per unit) × this entity's units. A month can be chosen with `period=m:YYYY-MM`.
 - **Cash flow** = NOI − mortgage interest − principal = *cash flow after debt service*; minus owner distributions = *cash flow after distributions* (the headline). Contributions are shown beside it, not netted in.
-- **Cash and reserves** (`/cash`): operating cash (1150), reserves cash (1170) and lender escrow (6124) by month and by building. Cover = operating cash ÷ average monthly operating expense and debt service over the last 12 months. Operating cash by building is pooled in practice, so a building can be negative while the total is healthy.
+- **Cash and reserves** (`/cash`): operating cash, reserve cash and lender escrow by month and by building. Cover = operating cash ÷ average monthly operating expense and debt service over the last 12 months. Operating cash by building is pooled in practice, so a building can be negative while the total is healthy.
 - **Watch list** (`src/lib/metrics/anomalies.ts`): expense category well above a building's usual month; building collecting under 92% of scheduled rent; two or more occupied units lost in a month; a building whose T12 expense ratio is 15 points above the rest.
 - **Insights** (`src/lib/metrics/insights.ts`): account-level expense increases (last 3 months ≥ 1.5× the prior 12 and ≥ $250 a month more; utilities noted as possible leak or meter issue); units with 4+ resident requests in 12 months; building systems with repeat requests (6+ over 4+ months, 2 years); repair accounts billed 3+ times and $3,000+ in 24 months at one building.
 - **Portfolio** (`/portfolio`): schedule of real estate owned (also as CSV), value and returns, debt and refinancing, and an AHSAP screen. Everything is an estimate built from the ledger plus hand-entered inputs (`/inputs`, table `app.property_inputs`, defaults in `app.settings`).

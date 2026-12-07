@@ -58,9 +58,9 @@ export async function cashByProperty(ids: number[] | null): Promise<CashRow[]> {
     with latest as (select max(month) m from gold.cash_balance_monthly),
     bal as (
       select c.property_id,
-        sum(c.balance) filter (where c.number = '1150') operating, sum(c.balance) filter (where c.number = '1170') reserves,
-        sum(c.balance) filter (where c.number = '6124') escrow, sum(c.balance) filter (where c.number = '1160') deposit_cash,
-        sum(c.balance) filter (where c.number = '2101') deposit_held
+        sum(c.balance) filter (where c.role = 'operating_cash') operating, sum(c.balance) filter (where c.role = 'reserve_cash') reserves,
+        sum(c.balance) filter (where c.role = 'escrow') escrow, sum(c.balance) filter (where c.role = 'deposit_cash') deposit_cash,
+        sum(c.balance) filter (where c.role = 'deposit_liability') deposit_held
       from gold.cash_balance_monthly c, latest where c.month = latest.m group by 1),
     need as (
       select property_id, sum(amount) / 12 monthly_need from gold.pnl_monthly
@@ -77,8 +77,8 @@ export async function cashByProperty(ids: number[] | null): Promise<CashRow[]> {
 export async function cashSeries(ids: number[] | null) {
   return sq<Monthly>(`
     select to_char(month,'YYYY-MM') as month,
-      sum(balance) filter (where number = '1150') operating, sum(balance) filter (where number = '1170') reserves,
-      sum(balance) filter (where number = '6124') escrow
+      sum(balance) filter (where role = 'operating_cash') operating, sum(balance) filter (where role = 'reserve_cash') reserves,
+      sum(balance) filter (where role = 'escrow') escrow
     from gold.cash_balance_monthly where ${inScope("property_id")} and month >= date_trunc('month', current_date) - interval '24 months'
     group by month order by month`, ids);
 }
@@ -103,21 +103,24 @@ const CATEGORY_SQL = `
     else case
       when a.name ~* 'prepaid rent' then 'Rent'
       when a.name ~* 'security deposit' then 'Security deposits'
-      when a.name ~* 'due to forte' then 'Repaying Forte (credit card)'
-      when a.number ~ '^17' or a.name ~* 'capital' then 'Capital improvements'
+      when m.role = 'card_payable' then 'Repaying the management company card'
+      when m.role in ('capital_asset', 'capital_other') or a.name ~* 'capital' then 'Capital improvements'
       else 'Transfers & other' end end`;
 
-/** Cash coming in and going out of the operating account (1150), by what it paid for, in a period. */
+/** The mapping of account `a`, if it has one. */
+const MAPPED = "app.account_mapping m on m.org_id = a.org_id and m.account_number = a.number";
+
+/** Cash coming in and going out of the operating account(s), by what it paid for, in a period. */
 export async function cashMovements(ids: number[] | null, p: { from: string; to: string }) {
   const params = [ids, p.from, p.to];
   const base = `
     with cash as (
-      select g.txn_id, g.property_id from silver.gl_lines g join silver.accounts a using (account_id)
-      where a.number = '1150' and ${inScope("g.property_id")} and g.month >= $2::date and g.month < $3::date group by 1, 2),
+      select g.txn_id, g.property_id from silver.gl_lines g join silver.accounts a using (account_id) join ${MAPPED}
+      where m.role = 'operating_cash' and ${inScope("g.property_id")} and g.month >= $2::date and g.month < $3::date group by 1, 2),
     counter as (
       select c.txn_id, c.property_id, g.month, g.credit - g.debit as amt, ${CATEGORY_SQL} as category
-      from cash c join silver.gl_lines g on g.txn_id = c.txn_id and g.property_id = c.property_id join silver.accounts a using (account_id)
-      where a.number <> '1150')`;
+      from cash c join silver.gl_lines g on g.txn_id = c.txn_id and g.property_id = c.property_id join silver.accounts a using (account_id) left join ${MAPPED}
+      where m.role is distinct from 'operating_cash')`;
   const [byCategory, byMonth, big] = await Promise.all([
     query<{ category: string; cash_in: number; cash_out: number; net: number; txns: number }>(`${base}
       select category, coalesce(sum(amt) filter (where amt > 0), 0)::float cash_in, coalesce(-sum(amt) filter (where amt < 0), 0)::float cash_out,
@@ -134,7 +137,7 @@ export async function cashMovements(ids: number[] | null, p: { from: string; to:
       select to_char(min(d.post_date), 'YYYY-MM-DD') post_date, min(d.party_name) party, min(d.description) description, min(d.txn_type) txn_type, pr.property_name,
              t.category, t.net::float as amount
       from top t join silver.gl_detail d on d.txn_id = t.txn_id and d.property_id = t.property_id
-      join silver.accounts a on a.account_id = d.account_id and a.number = '1150'
+      join silver.accounts a on a.account_id = d.account_id join ${MAPPED} and m.role = 'operating_cash'
       left join silver.properties pr on pr.property_id = t.property_id
       group by t.txn_id, t.property_id, t.category, t.net, pr.property_name
       order by abs(t.net) desc limit 40`, params),
@@ -142,14 +145,14 @@ export async function cashMovements(ids: number[] | null, p: { from: string; to:
   return { byCategory, byMonth, big };
 }
 
-/** The lender-escrow account (6124) by year: what went in, what was released, and the running balance. */
+/** The lender-escrow account(s) by year: what went in, what was released, and the running balance. */
 export async function escrowHistory(ids: number[] | null) {
   return sq<{ year: string; deposits: number; releases: number; balance: number; last_release: string | null }>(`
     with y as (
       select to_char(g.month, 'YYYY') as year, sum(g.debit)::float as deposits, sum(g.credit)::float as releases,
              max(g.post_date) filter (where g.credit > 0) as last_release
-      from silver.gl_lines g join silver.accounts a using (account_id)
-      where a.number = '6124' and ${inScope("g.property_id")} group by 1)
+      from silver.gl_lines g join silver.accounts a using (account_id) join ${MAPPED}
+      where m.role = 'escrow' and ${inScope("g.property_id")} group by 1)
     select year, deposits, releases, sum(deposits - releases) over (order by year)::float as balance, to_char(last_release, 'YYYY-MM-DD') as last_release
     from y order by year`, ids);
 }

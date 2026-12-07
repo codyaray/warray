@@ -1,3 +1,4 @@
+import { MissingAccounts } from "@/components/MissingAccounts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Callout, ScopeNote, Section, Tile } from "@/components/ui";
@@ -27,6 +28,7 @@ export default async function AdminHome() {
       <p className="sub">One place to see every role&apos;s home. Read-only from AppFolio, stored locally. Last successful sync: {sync.last_ok?.slice(0, 16) ?? "never"} · {fmt(sync.rows, "num")} source rows · {sync.failed} failed runs.</p>
 
       <ScopeNote label={scope.label} isAll={scope.isAll} />
+      <MissingAccounts needs={["interest", "principal"]} />
       <Section>At a glance</Section>
       <div className="tiles">
         <Tile href="/dashboard/property-manager/leases" label="Physical occupancy now" value={fmt((100 * f.occupied) / f.units, "pct")} note={`${f.occupied} of ${f.units} units`} bench="physicalOccupancy" />

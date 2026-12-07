@@ -12,11 +12,11 @@ export async function accountantData(ids: number[] | null) {
       from silver.gl_lines where ${inScope('property_id')}`, ids),
     sq<Monthly>(`
       select to_char(month,'YYYY-MM') as month,
-        sum(balance) filter (where number='1150') operating, sum(balance) filter (where number='1170') reserves
+        sum(balance) filter (where role='operating_cash') operating, sum(balance) filter (where role='reserve_cash') reserves
       from gold.cash_balance_monthly where ${LAST_24} and ${inScope('property_id')} group by month order by month`, ids),
     sq<Monthly>(`
       select to_char(month,'YYYY-MM') as month,
-        sum(balance) filter (where number='2101') held_liability, sum(balance) filter (where number='1160') deposit_cash
+        sum(balance) filter (where role='deposit_liability') held_liability, sum(balance) filter (where role='deposit_cash') deposit_cash
       from gold.cash_balance_monthly where ${LAST_24} and ${inScope('property_id')} group by month order by month`, ids),
     sq<Monthly>(`
       select to_char(month,'YYYY-MM') as month,
