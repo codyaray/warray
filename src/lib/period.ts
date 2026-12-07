@@ -12,7 +12,6 @@ export const PERIOD_CHOICES = [
   { id: "t12", label: "Last 12 months" },
   { id: "ytd", label: "Year to date" },
   { id: "last", label: "Last month" },
-  { id: "y25", label: "2025" },
 ] as const;
 
 export function parsePeriod(raw?: string, now = new Date()): Period {

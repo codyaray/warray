@@ -17,6 +17,8 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 
 ## UI
 - Apply the global period picker to the dashboards, ledger and Jobs; only the cash, P&L and cash-flow pages use it now.
+- Custom date range in the period picker (it offers ranges, years and single months). Needs a new period id in `parsePeriod` and two date inputs in the popover.
+- The header scope picker does nothing while the address has `?e=` (a drill-down). Remove the parameter on pick, as `PeriodPicker` does for `?period=`.
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
 
 ## Access

@@ -116,9 +116,6 @@ body { color: var(--foreground); background: var(--background); font-family: sys
   .watch { @apply m-0 mt-1 flex list-none flex-col gap-1.5 p-0; }
   .watch li { @apply flex items-baseline gap-2; }
   .watch a { @apply text-slate-900 no-underline hover:text-accent-600 hover:underline dark:text-slate-100; }
-  .periods { @apply mb-2.5 mt-1.5 flex flex-wrap gap-1; }
-  .periods a { @apply rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-500 no-underline dark:border-slate-700 dark:text-slate-400; }
-  .periods a[aria-current="true"] { @apply border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900; }
   .seg { @apply my-1 mb-2 inline-flex overflow-hidden rounded-md border border-slate-200 dark:border-slate-700; }
   .seg a { @apply px-2.5 py-0.5 text-xs text-slate-500 no-underline dark:text-slate-400; }
   .seg a[aria-current="true"] { @apply bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900; }

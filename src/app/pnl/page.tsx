@@ -6,7 +6,7 @@ import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { BENCH } from "@/lib/benchmarks";
 import { fmt, pct } from "@/lib/format";
 import { fixedCosts, drivers, groupAccounts, groupEntries, groupPivot, groupVendors, summariseEntries, groupBills, groupTrend, GROUP_KEYS, GROUP_LABELS, opexByGroup, opexByJobType, opexTrend, pnlEntities, pnlSummary, type PnlLine } from "@/lib/metrics/pnl";
-import { PERIOD_CHOICES, type Period } from "@/lib/period";
+import { type Period } from "@/lib/period";
 import { getPeriod } from "@/lib/period-server";
 import { jobTypeLabel } from "@/lib/job-types";
 import { costTypeHref, foldSeries, parseView } from "@/lib/pnl-view";
@@ -53,13 +53,6 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
   const entRatio = drv ? pct(sum(lines, (l) => l.account_class === "operating_expense"), sum(lines, (l) => l.account_class === "rent_income" || l.account_class === "other_income")) : null;
   const peerRatio = drv ? pct(drv.drivers.reduce((s, d) => s + d.peer, 0), drv.peerRevenue) : null;
 
-  const periodChips = (
-    <div className="periods">
-      {PERIOD_CHOICES.map((c) => <Link key={c.id} href={q({ period: c.id })} aria-current={period.id === c.id}>{c.label}</Link>)}
-      {period.id.startsWith("m:") && <Link href={q({ period: period.id })} aria-current>{period.label}</Link>}
-    </div>
-  );
-
   // ---------- Level 2: one expense group
   if (group) {
     const ids = scope.ids ?? entityIdsAll(ents.properties); // no building chosen: all of them
@@ -86,7 +79,6 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
         <Breadcrumb items={crumbItems} />
         <div className="page-head"><h1>{GROUP_LABELS[group]}{isEntity ? ` · ${scope.label}` : ""}</h1></div>
         <p className="sub">{period.label}. {isEntity ? "This property or portfolio against the other Warray properties, per unit per year." : "Across the selected properties."}</p>
-        {periodChips}
         <div className="tiles">
           <Tile href="#pivot-total" label={`${GROUP_LABELS[group]}, ${period.label}`} value={usd(total)} note={`${usd((total / (drv ? drv.entUnits : eu)) * yr)} per unit per year`} />
           {drv && <Tile href="#accounts-total" label="Above (+) or below (−) the other properties" value={`${totalGap >= 0 ? "+" : "−"}${usd(Math.abs(totalGap))}`} status={totalGap > 2000 ? "serious" : totalGap < -2000 ? "good" : undefined}
@@ -196,7 +188,6 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
       <Breadcrumb items={crumbItems} />
       <div className="page-head"><h1>Profit & loss{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">{period.label}. Cash basis, as AppFolio books it. Click any line, row or month to go one level deeper.</p>
-      {periodChips}
       <div className="seg no-print" role="group" aria-label="Group expenses by">
         <Link href={q({ view: undefined })} aria-current={!byCost}>AppFolio categories</Link>
         <Link href={q({ view: "cost" })} aria-current={byCost}>Cost types</Link>

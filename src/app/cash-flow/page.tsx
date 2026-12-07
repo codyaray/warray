@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { cashFlowByProperty, cashFlowMonthly } from "@/lib/metrics/cashflow";
-import { PERIOD_CHOICES, type Period } from "@/lib/period";
 import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
@@ -34,9 +32,6 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
       <Breadcrumb items={isEntity ? [{ label: "Cash flow", href: "/cash-flow" }, { label: scope.label }] : [{ label: "Cash flow" }]} />
       <div className="page-head"><h1>Cash flow{isEntity ? ` · ${scope.label}` : ""}</h1></div>
       <p className="sub">{period.label}. NOI, less mortgage interest and principal, less owner distributions. Cash basis.</p>
-      <div className="periods">
-        {PERIOD_CHOICES.map((c) => <Link key={c.id} href={link({ period: c.id })} aria-current={period.id === c.id}>{c.label}</Link>)}
-      </div>
 
       <div className="tiles">
         <Tile href={at("line-noi", "noi")} label="NOI" value={usd(noi)} note="Revenue − operating expenses. Click to see how in the P&L" />
