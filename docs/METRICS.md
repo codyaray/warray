@@ -8,7 +8,7 @@ All figures come from AppFolio's Reports API for the Warray property group, stor
 |---|---|---|
 | Physical occupancy | Units with an active tenancy at month-end ÷ units that existed (`created_on` ≤ month-end). Tenancy from `tenant_directory` move-in/move-out. | `gold.occupancy_monthly` |
 | Gross potential rent (GPR) | Sum of market rent of every unit that existed that month, vacant or not. **Uses today's market rent for all history** (AppFolio gives no market-rent history). | `src/lib/metrics/asset.ts` |
-| Gross scheduled rent | Rent charged to tenants (account 4100) in the month, from the per-tenant ledger. | `gold.rent_ledger`, `gold.rent_collection_monthly` |
+| Gross scheduled rent | Rent charged to tenants (account 4100) in the month, from the per-tenant ledger. A ledger row belongs to the property of the unit at its address (the report has no ids and can leave the building name blank). | `gold.rent_ledger`, `gold.rent_collection_monthly` |
 | Rent collected | Payments applied to rent (account 4100) in the month. Equals GL rent receipts (checked on the Rent ledger page). | same |
 | **Asset manager:** collected ÷ GPR | Rent collected ÷ gross potential rent. | Asset manager page |
 | **Property manager:** collected ÷ scheduled | Rent collected in the month ÷ gross scheduled rent. "To date" version: scheduled rent eventually paid, oldest balance first. | Property manager page |

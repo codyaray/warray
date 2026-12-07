@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap;
 -- `supabase test db` installs pgtap in the extensions schema; the assertions below also run as ream_app. Rolled back.
 grant usage on schema extensions to ream_app;
-select plan(25);
+select plan(26);
 
 select app.create_org('test-a', 'Test A') as a, app.create_org('test-b', 'Test B') as b \gset
 
@@ -24,8 +24,14 @@ from unnest(array[:'a', :'b']::uuid[]) o;
 select pg_temp.import(:'a', 'property_directory', '{"property_id":"1","property_name":"A Building","units":"2"}');
 select pg_temp.import(:'b', 'property_directory', '{"property_id":"1","property_name":"B Building","units":"4"}');
 -- The unit report can leave the building name blank.
-select pg_temp.import(o, 'unit_directory', '{"unit_id":"1","property_id":"1","property_name":"","unit_name":"unit-101"}')
+select pg_temp.import(o, 'unit_directory', '{"unit_id":"1","property_id":"1","property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101"}')
 from unnest(array[:'a', :'b']::uuid[]) o;
+-- The tenant ledger can leave it blank too: the unit address places the row.
+select pg_temp.import(o, 'resident_financial_activity', '{"property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101","occupancy_name":"Ada Example","account":"4100 - Rent","sum_charges":"100.00"}')
+from unnest(array[:'a', :'b']::uuid[]) o;
+-- Tenant ledger rows are imported one month at a time; the scope is the month.
+update bronze.sync_runs set scope = '2000-01' where report = 'resident_financial_activity' and org_id in (:'a', :'b');
+update bronze.appfolio_report_rows set scope = '2000-01' where report = 'resident_financial_activity' and org_id in (:'a', :'b');
 select silver.refresh_all(:'a');
 select silver.refresh_all(:'b');
 
@@ -40,6 +46,7 @@ select is((select count(*)::int from bronze.appfolio_report_rows), 0, 'no organi
 select set_config('app.org_id', :'a', true) \g /dev/null
 select results_eq('select property_name from silver.properties', array['A Building'], 'A sees only its property');
 select results_eq('select property_name from silver.units', array['A Building'], 'a unit with no building name takes its own organization''s property name');
+select results_eq('select property_name, charges from gold.rent_ledger', $$ values ('A Building'::text, 100.00::numeric) $$, 'rent with no building name is placed by unit address, once');
 select is((select count(*)::int from gold.pnl_monthly), 1, 'metrics through views and derived tables hold one organization');
 select is((select sum(amount) from gold.pnl_monthly), 100::numeric, 'and are not doubled by the other organization');
 select is((select count(*)::int from app.orgs), 1, 'A cannot list other organizations');
