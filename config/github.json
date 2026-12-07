@@ -1,0 +1,4 @@
+{
+  "protect": "auto",
+  "requiredChecks": ["Test and coverage", "Migrations and pgTAP"]
+}

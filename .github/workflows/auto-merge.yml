@@ -1,0 +1,90 @@
+name: Auto-merge
+
+# Shared by every project: edit it in claude-rules, not here.
+# Turns on GitHub's auto-merge for every new pull request, so it merges by itself once the required checks pass.
+#
+# It does nothing unless the base branch has required checks (see scripts/github-config.ts): without them
+# `gh pr merge --auto` merges at once. To keep a PR from merging, open it as a draft or click "Disable auto-merge";
+# a later push does not turn it back on.
+#
+# Enables it with the GH_TOKEN_AUTO_MERGE secret (a fine-grained personal token with Contents and Pull requests write),
+# not the built-in GITHUB_TOKEN: a merge made by GITHUB_TOKEN doesn't trigger the push runs on main. There is no
+# fallback, so a missing or expired token fails where it can be seen. Dependabot runs read Dependabot secrets, so it
+# has to be set there too.
+#
+# Skipped for drafts, forks and authors without write access: the merge is made with the owner's token. Dependabot
+# gets it only for patch and minor bumps.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    permissions:
+      contents: read
+      pull-requests: read
+    if: |
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      # The webhook's author_association reads NONE for organization members whose membership is private, so ask for
+      # the author's permission on the repository instead.
+      - name: Check this pull request may have auto-merge
+        id: trusted
+        run: |
+          required=$(gh api "repos/$REPO/rules/branches/$BASE" --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$required" = "0" ]; then
+            echo "$BASE has no required checks; leaving auto-merge off."
+            exit 0
+          fi
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          permission=$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission || echo none)
+          case "$permission" in
+            admin|maintain|write) echo "ok=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "$AUTHOR has '$permission' permission; leaving auto-merge off." ;;
+          esac
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch Dependabot metadata
+        id: metadata
+        if: steps.trusted.outputs.ok == 'true' && github.actor == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Enable auto-merge
+        if: |
+          steps.trusted.outputs.ok == 'true' && (
+          github.actor != 'dependabot[bot]' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor')
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The GH_TOKEN_AUTO_MERGE secret is not set, so auto-merge was not turned on."
+            exit 1
+          fi
+          if [ "$EVENT_ACTION" = "synchronize" ]; then
+            opted_out=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/timeline" --jq '.[] | select(.event == "auto_merge_disabled") | .event')
+            if [ -n "$opted_out" ]; then
+              echo "Auto-merge was turned off on this PR; leaving it off."
+              exit 0
+            fi
+          fi
+          gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          EVENT_ACTION: ${{ github.event.action }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN_AUTO_MERGE }}
