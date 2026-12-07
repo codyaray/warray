@@ -1,6 +1,6 @@
 name: Test
 
-# Shared by every project that takes the coverage kit: edit it in claude-rules, not here.
+# Shared by every project that takes the coverage kit: edit it in dev-kit, not here.
 # Typechecks, runs the tests with coverage, then gates the result (config/coverage.json): new lines must be covered
 # and no area may fall under its floor. A push to main is gated against the commit before it.
 # Needs `typecheck` and `test:coverage` scripts in package.json; the latter writes coverage/unit.
