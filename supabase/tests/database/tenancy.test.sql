@@ -86,7 +86,7 @@ select is(
 -- `create or replace view` silently drops security_invoker; the guard has to notice.
 create or replace view silver.loans as
 select silver.big(payload->>'loan_id') as loan_id, silver.big(payload->>'property_id') as property_id, payload->>'vendor' as lender,
-       silver.money(payload->>'interest_rate') as interest_rate, silver.dt(payload->>'maturity_date') as maturity_date
+       silver.money(payload->>'interest_rate') as interest_rate, silver.dt(payload->>'maturity_date') as maturity_date, org_id
 from bronze.current_rows where report = 'loans';
 select results_eq('select object from app.tenancy_violations()', array['silver.loans'], 'a replaced view is reported');
 
