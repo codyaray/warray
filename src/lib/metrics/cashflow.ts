@@ -111,7 +111,7 @@ const CATEGORY_SQL = `
 const MAPPED = "app.account_mapping m on m.org_id = a.org_id and m.account_number = a.number";
 
 /** Cash coming in and going out of the operating account(s), by what it paid for, in a period. */
-export async function cashMovements(ids: number[] | null, p: { from: string; to: string }) {
+export async function cashMovements(ids: number[] | null, p: { from: string; to: string }, limit: number | null = 40) {
   const params = [ids, p.from, p.to];
   const base = `
     with cash as (
@@ -140,7 +140,7 @@ export async function cashMovements(ids: number[] | null, p: { from: string; to:
       join silver.accounts a on a.account_id = d.account_id join ${MAPPED} and m.role = 'operating_cash'
       left join silver.properties pr on pr.property_id = t.property_id
       group by t.txn_id, t.property_id, t.category, t.net, pr.property_name
-      order by abs(t.net) desc limit 40`, params),
+      order by abs(t.net) desc limit $4::int`, [...params, limit]),
   ]);
   return { byCategory, byMonth, big };
 }

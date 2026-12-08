@@ -3,6 +3,7 @@
 Things decided against or deferred, so they are not lost. See `.claude/rules/defer-to-todo.md`.
 
 ## Data
+- The rent ledger shows current-tenant unpaid rent for the default group while the aged receivables snapshot shows none there, so the receivables aging charts are empty for it. Check the `aged_receivables_detail` import for that group (some runs failed).
 - Lead and application history is only about one month deep; find the AppFolio parameters for full history.
 - Building-level cash is pooled across buildings (bills are paid from one building's account for another); there is no bank-statement source.
 - Loan balances, prepayment dates and a refinance rate are entered by hand on `/inputs`; until then debt screens use implied values.
@@ -21,6 +22,8 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - One loan shows interest but no principal in the last 12 months; confirm whether it is interest-only or booked wholly as interest.
 
 ## UI
+- Line and area charts do not drill down (bars do, as do the P&L and NOI lines that already linked). Each needs a detail source in `src/lib/metrics/drill.ts`.
+- Clicking one segment of a stacked bar opens the whole bar; passing the series would let the detail page filter or sort by it.
 - The Portfolio schedule links to `/portfolio/sreo.csv`, which has no route; build it or remove the link.
 - Apply the global period picker to the dashboards, ledger and Jobs; only the cash, P&L and cash-flow pages use it now.
 - Monthly charts on P&L, Cash flow and Cash always show the last 24 months, whatever period is picked; an older range changes the totals and tables only. Needs the trend queries to take the period.

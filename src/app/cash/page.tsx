@@ -78,7 +78,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
         <Card id="cash-why" title={`Why the operating cash moved · ${period.label}`} desc="Every dollar in and out of the operating account in the period, by what it paid for. Change the period in the top bar.">
-          <Chart data={movesByMonth} x="month" fmt="usd" stacked series={[
+          <Chart drill={`/drill/cash-moves?${isEntity ? `e=${encodeURIComponent(e!)}&` : ""}x={x}`} data={movesByMonth} x="month" fmt="usd" stacked series={[
             { key: "income", label: "Rent & other income" }, { key: "repairs", label: "Repairs & unit turns", color: 1 }, { key: "costs", label: "Other operating costs", color: 2 },
             { key: "debt", label: "Mortgage payment", color: 3 }, { key: "dist", label: "Owner distributions", color: 4 }, { key: "capital", label: "Capital & management card repayments", color: 6 }, { key: "other_moves", label: "Deposits & other", color: 5 }]} />
         </Card>

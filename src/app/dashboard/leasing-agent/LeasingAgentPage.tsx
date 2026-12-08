@@ -48,7 +48,7 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
         <div className="tiles">{tLeads}{tApps}{tConv}</div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="New leads per week, by source" desc="Guest cards received.">
-            <Chart data={d.leadsWeekly} x="month" xKind="text" fmt="num" stacked series={[{ key: "showmojo", label: "ShowMojo" }, { key: "zillow", label: "Zillow" }, { key: "apartments_com", label: "Apartments.com" }, { key: "other", label: "Other / none" }]} />
+            <Chart drill="/drill/leads?x={x}" data={d.leadsWeekly} x="month" xKind="text" fmt="num" stacked series={[{ key: "showmojo", label: "ShowMojo" }, { key: "zillow", label: "Zillow" }, { key: "apartments_com", label: "Apartments.com" }, { key: "other", label: "Other / none" }]} />
           </Card>
           <Card title="Leads by source" desc="Where inquiries come from.">
             <DataTable rows={d.leadsBySource} columns={[{ key: "source", label: "Source" }, { key: "leads", label: "Leads", numeric: true }]} />
@@ -65,10 +65,10 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
         <div className="tiles">{tExp}{tVacant}</div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Lease expirations, next 12 months" desc="Leases ending, from the rent roll.">
-            <Chart data={d.expirations} x="month" fmt="num" series={[{ key: "expiring", label: "Leases ending", kind: "bar" }]} />
+            <Chart drill="/drill/lease-ends?x={x}" data={d.expirations} x="month" fmt="num" series={[{ key: "expiring", label: "Leases ending", kind: "bar" }]} />
           </Card>
           <Card title="Move-ins and move-outs" desc="Leasing velocity: tenancies starting and ending each month." bench="turnover">
-            <Chart data={d.moves} x="month" fmt="num" series={[{ key: "move_ins", label: "Move-ins", kind: "bar" }, { key: "move_outs", label: "Move-outs", kind: "bar", color: 1 }]} />
+            <Chart drill="/drill/moves?x={x}" data={d.moves} x="month" fmt="num" series={[{ key: "move_ins", label: "Move-ins", kind: "bar" }, { key: "move_outs", label: "Move-outs", kind: "bar", color: 1 }]} />
           </Card>
         </div>
       </>

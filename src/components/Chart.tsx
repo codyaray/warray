@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmt, monthLabel, type Fmt } from "@/lib/format";
@@ -29,17 +30,23 @@ interface Props {
   xKind?: "month" | "text";
   /** Click a point to go deeper: a path with {x} standing for the clicked x value, e.g. "/pnl?period=m:{x}". */
   drill?: string;
+  /** The data key {x} is filled from, when the link needs something other than the x value (a building's id). */
+  drillKey?: string;
   /** Fix the y-axis domain, e.g. [0, 100] for percentages. */
   domain?: [number | "auto", number | "auto"];
 }
 
 const color = (s: Series, i: number) => COLORS[(s.color ?? i) % COLORS.length];
 
-export function Chart({ data, x, series, fmt: f, stacked, refLines, height = 220, xKind = "month", domain, drill }: Props) {
+export function Chart({ data, x, series, fmt: f, stacked, refLines, height = 220, xKind = "month", domain, drill, drillKey }: Props) {
   const router = useRouter();
   const hasBar = series.some((s) => s.kind === "bar" || (!s.kind && stacked));
   const yDomain = domain ?? (hasBar ? ([0, "auto"] as [number, "auto"]) : undefined);
   const xf = (v: string) => (xKind === "month" ? monthLabel(String(v)) : String(v));
+  const drillHref = (d: Props["data"][number] | undefined) => {
+    const value = d?.[drillKey ?? x];
+    return drill && value !== undefined && value !== null ? drill.replace("{x}", encodeURIComponent(String(value))) : null;
+  };
   return (
     <div>
       {series.length >= 2 && (
@@ -53,7 +60,7 @@ export function Chart({ data, x, series, fmt: f, stacked, refLines, height = 220
       <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
         style={drill ? { cursor: "pointer" } : undefined}
-        onClick={drill ? (state: { activeLabel?: string | number }) => { if (state?.activeLabel !== undefined) router.push(drill.replace("{x}", String(state.activeLabel))); } : undefined}>
+        onClick={drill ? (state: { activeLabel?: string | number }) => { const href = drillHref(data.find((d) => String(d[x]) === String(state?.activeLabel))); if (href) router.push(href); } : undefined}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey={x} tickFormatter={xf} tickLine={false} axisLine={{ stroke: "var(--axis)" }} minTickGap={24} />
         <YAxis width={56} tickFormatter={(v: number) => fmt(v, f === "usd" ? "usd0" : f)} tickLine={false} axisLine={false} domain={yDomain} />
@@ -76,13 +83,13 @@ export function Chart({ data, x, series, fmt: f, stacked, refLines, height = 220
       </ComposedChart>
       </ResponsiveContainer>
       <details>
-        <summary>Table view{drill ? " · click a point on the chart to drill in" : ""}</summary>
+        <summary>Table view{drill ? ` · click ${hasBar ? "a bar" : "a point"} on the chart to drill in` : ""}</summary>
         <div className="scroll">
           <table>
             <thead><tr><th>{x === "month" ? "Month" : x}</th>{series.map((s) => <th className="n" key={s.key}>{s.label}</th>)}</tr></thead>
             <tbody>
               {[...data].reverse().map((d) => (
-                <tr key={String(d[x])}><td>{xf(String(d[x]))}</td>{series.map((s) => <td className="n" key={s.key}>{fmt(d[s.key] as number | null, f)}</td>)}</tr>
+                <tr key={String(d[x])}><td>{drillHref(d) ? <Link href={drillHref(d)!} className="row-link">{xf(String(d[x]))}</Link> : xf(String(d[x]))}</td>{series.map((s) => <td className="n" key={s.key}>{fmt(d[s.key] as number | null, f)}</td>)}</tr>
               ))}
             </tbody>
           </table>

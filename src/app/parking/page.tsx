@@ -37,7 +37,7 @@ export default async function ParkingPage() {
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
         <Card title="Parking income by month" desc={`What the ledger posted to ${incomeAccount}. Compare with the listed rent of rented items above.`}>
-          <Chart data={income} x="month" fmt="usd" series={[{ key: "income", label: "Parking income", kind: "bar" }]} />
+          <Chart drill="/drill/parking?x={x}" data={income} x="month" fmt="usd" series={[{ key: "income", label: "Parking income", kind: "bar" }]} />
         </Card>
         <Card title="By building and type" desc="Items that are free (priced $0) count as rented when assigned but add nothing to rent.">
           <DataTable rows={table} columns={[

@@ -46,7 +46,7 @@ export default async function JobsPage({ tab }: { tab: JobTab }) {
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Job spend by month" desc="Bills grouped into jobs, by when the job finished. Name a suggested job to move it between repair and capital.">
-            <Chart data={byMonth} x="month" fmt="usd" stacked series={[{ key: "turns", label: "Unit turns" }, { key: "repairs", label: "Repairs" }, { key: "capital", label: "Capital", color: 3 }]} />
+            <Chart drill="/drill/jobs?x={x}" data={byMonth} x="month" fmt="usd" stacked series={[{ key: "turns", label: "Unit turns" }, { key: "repairs", label: "Repairs" }, { key: "capital", label: "Capital", color: 3 }]} />
           </Card>
           <Card title="Biggest jobs since 2025" desc="Click a job for the bills behind it, and to name it.">
             <DataTable rows={top} rowHref={href} columns={cols()} />
