@@ -3,14 +3,15 @@
 //
 //   node --env-file=.env.local scripts/db-logins.ts
 //
-// Writes APP_DATABASE_URL, AUTH_DATABASE_URL and the local Supabase URL and anon key (for sign-in) to .env.local, both here and in the main checkout, which new worktrees
+// Writes APP_DATABASE_URL, AUTH_DATABASE_URL, the local Supabase URL and anon key (for sign-in) and, once, a private
+// Vault key (SUPABASE_DB_ROOT_KEY, applied when Supabase is next started) to .env.local, both here and in the main checkout, which new worktrees
 // copy. Apply migrations first.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
-import { envValue, withEnv } from "./env-file.ts";
+import { envValue, vaultKey, withEnv } from "./env-file.ts";
 
 const owner = process.env.DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost)[:/]/.test(owner)) throw new Error("DATABASE_URL must be the local database");
@@ -51,6 +52,11 @@ try {
     }
     values[key] = url;
   }
+  const stored = (await db.query("select count(*)::int as n from vault.secrets")).rows[0].n as number;
+  const vault = vaultKey(files.map((f) => envValue(read(f), "SUPABASE_DB_ROOT_KEY")), stored, () => randomBytes(32).toString("hex"));
+  if (vault.key) values.SUPABASE_DB_ROOT_KEY = vault.key;
+  if (vault.created) console.log("Made a private Vault key. Restart Supabase (supabase stop, then supabase start) BEFORE saving any credentials.");
+  if (!vault.key) console.log("No private Vault key made: secrets are already stored with the default one, and a new key could not read them.");
 } finally {
   await db.end();
 }

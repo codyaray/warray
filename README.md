@@ -12,7 +12,8 @@ supabase start -x imgproxy,edge-runtime,logflare,vector,realtime,storage-api,stu
 supabase migration up            # local Postgres on port 56322
 pnpm install
 echo 'DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:56322/postgres' > .env.local   # first time only
-node --env-file=.env.local scripts/db-logins.ts   # the app's database logins and sign-in settings; safe to run again
+node --env-file=.env.local scripts/db-logins.ts   # the app's database logins, sign-in settings and Vault key; safe to run again
+# first time only: supabase stop, then the supabase start above, so the new Vault key takes effect
 node --env-file=.env.local scripts/org.ts grant default <your email> admin   # first time only
 pnpm dev                         # http://127.0.0.1:3100
 
@@ -23,6 +24,10 @@ node --env-file=.env.prod --env-file=.env.local scripts/org.ts set-appfolio defa
 node --env-file=.env.local scripts/appfolio-discover.ts groups --match warray
 node --env-file=.env.local scripts/appfolio-import.ts --group <id> [--resume]
 ```
+
+## The Vault key
+
+Saved AppFolio credentials are encrypted with `SUPABASE_DB_ROOT_KEY` from `.env.local`; without it the Supabase CLI uses a key that is public. The stack takes it from the directory you run `supabase start` in, so start it from a checkout whose `.env.local` has the line. Started without it, nothing is lost: restart from the right checkout. If the key itself is lost, enter the credentials again. It protects copies of the database, not against someone who can read your files.
 
 ## Signing in
 

@@ -66,7 +66,10 @@ export async function loadCredentials(db: Db, wanted: string | undefined, env: R
   const { rows } = await db.query(
     "select c.subdomain, s.decrypted_secret from app.appfolio_credentials c left join vault.decrypted_secrets s on s.id = c.secret_id where c.org_id = $1",
     [org.id],
-  );
+  ).catch((e: Error) => {
+    if (!e.message.includes("invalid ciphertext")) throw e;
+    throw new Error("Vault cannot decrypt the saved credentials: Supabase was started with a different key. Restart it from a checkout whose .env.local has your SUPABASE_DB_ROOT_KEY.");
+  });
   if (rows.length) {
     const stored = fromSecret(rows[0].subdomain, rows[0].decrypted_secret);
     if (!stored) throw new Error(`The saved AppFolio credentials of ${org.slug} cannot be read. ${how}`);

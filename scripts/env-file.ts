@@ -13,3 +13,13 @@ export function withEnv(text: string, values: Record<string, string>): string {
   }
   return `${lines.join("\n")}\n`;
 }
+
+/**
+ * The local stack's Vault key (the Supabase CLI reads SUPABASE_DB_ROOT_KEY from .env.local; without it, it uses a key
+ * that is public). Keeps one already set. Makes none while secrets are stored, which a new key could not decrypt.
+ */
+export function vaultKey(existing: (string | undefined)[], storedSecrets: number, random: () => string): { key?: string; created: boolean } {
+  const kept = existing.find(Boolean);
+  if (kept) return { key: kept, created: false };
+  return storedSecrets === 0 ? { key: random(), created: true } : { created: false };
+}
