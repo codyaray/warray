@@ -44,6 +44,17 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 | DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (mapped roles). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
 
+## Leasing funnel
+
+`gold.leasing_funnel`, one row per unit to fill: vacant or on notice by the rent roll, or with an application still open.
+
+- **Window**: activity after the last tenancy's move-in (all of it if the unit has never been let).
+- **Listed**: AppFolio's `posted_to_website` and `posted_to_internet` flags on the unit.
+- **Leads**: guest cards for the unit, each card once (AppFolio repeats some).
+- **Showings**: those booked after that move-in and whose time has passed, whatever their status; "next" is the earliest one ahead that is not canceled.
+- **Applications**: **open** is any status but Canceled, Denied or Converted; **screened** has a screening date; **approved** is Converted or Approved.
+- **Applications per lead** counts leads from the date of the first application on file.
+
 ## Jobs
 
 - **Job total**: paid plus unpaid of the bill lines linked to the job. A unit turn's lines are those whose work order belongs to the turn.
@@ -54,7 +65,8 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 
 - **Renovation spend in operating expense.** A renovation period booked unit turns, supplies, flooring and painting as operating expense, which depresses trailing-12-month NOI. Not reclassified.
 - **Property tax** can lag: check the last month it was posted before reading recent NOI.
-- **Leads and applications** reports return only about the last month; there is no multi-month funnel history.
+- **Showing statuses** come from AppFolio as they are, and nearly all read Canceled, so showing counts are of showings booked, not of showings that happened.
+- **Applications** go back only as far as AppFolio's report returns them.
 - **Debt balances and payments** are empty in AppFolio's loan records, so only rate and maturity are shown.
 - **Occupancy before a lease-up** counts newly added units from the date they were created in AppFolio.
 
