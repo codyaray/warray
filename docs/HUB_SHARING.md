@@ -18,6 +18,10 @@ REAM is the second app on Hub's foundation. Where a piece is generic, REAM **cop
 - **Shell:** the sidebar modes (open, icon rail, auto-hide) and mobile drawer, adapted from Hub's admin navigation; the header; the theme provider.
 - **Tooling:** Tailwind with Hub's token names, z-layers, container sizes and `fine-pointer` variant; Vitest with Hub's setup.
 
+## Moved to the shared package
+
+`Tooltip`, `Kbd`, the keyboard guards (`keyboard.ts`) and `useHasKeyboard` live in `@codyaray/ui` (`packages/ui` in `codyaray/dev-kit`), with their tests, pinned by tag in `package.json`. The files at their old paths only re-export them, so the copied files that import them stay identical to Hub's. To change one: change it in dev-kit, release a new tag (the package's README), then move the tag here. Hub still has its own copies until it takes the package.
+
 ## Differences to resolve when extracting
 
 - The accent token is named `plum` in the shared components. REAM defines `plum` as an alias of its own `accent` scale. In a shared package both apps would use `accent`.

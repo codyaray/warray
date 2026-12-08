@@ -24,7 +24,7 @@ const accent = {
 };
 
 export default {
-  content: ["./src/components/**/*.{js,ts,jsx,tsx,mdx}", "./src/app/**/*.{js,ts,jsx,tsx,mdx}"],
+  content: ["./src/components/**/*.{js,ts,jsx,tsx,mdx}", "./src/app/**/*.{js,ts,jsx,tsx,mdx}", "./node_modules/@codyaray/ui/src/**/*.{ts,tsx}"],
   darkMode: "class",
   theme: {
     extend: {

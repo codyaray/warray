@@ -15,4 +15,5 @@ Before writing a component, hook or helper, look for the existing one. Most of t
 - **Cards, tiles, callouts, charts**: `Card`, `Tile`, `Callout` in `ui.tsx`; `Chart` and `Pivot` for charts. A number that links somewhere uses the trace guide (`src/lib/traces.ts`) so it lands on the exact row.
 - **Colors**: use the Tailwind tokens in `config/tailwind.ts` and the chart palette variables in `globals.css`; don't introduce new colors inline.
 - **Symmetric features share code.** When two views mirror each other (a property view and a portfolio view of the same metric), they use one function and parallel names so they can't drift. Fix both together.
+- **Shared package**: `Tooltip`, `Kbd`, the keyboard guards and `useHasKeyboard` live in `@codyaray/ui` (dev-kit's `packages/ui`). Change them there; the files here only re-export them.
 - **Copying from Hub**: copy first, extract to a shared package only when both apps have a concrete use. Record each copied file in `config/hub-shared.json` and say why when it differs.

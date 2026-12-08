@@ -12,6 +12,8 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./tests/setup.ts", "./tests/setup-jsdom.ts"],
     testTimeout: 15_000,
+    // The shared UI package ships TypeScript source, so Vite has to transform it.
+    server: { deps: { inline: ["@codyaray/ui"] } },
     env: { TZ: process.env.UNIT_TEST_TZ ?? "Pacific/Auckland" },
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     // Only with --coverage (pnpm test:coverage). Every source file, so one no test imports shows as 0%. The minimums are
