@@ -93,3 +93,20 @@ describe("which credentials a script uses", () => {
     ]);
   });
 });
+
+describe("a Vault key that does not match", () => {
+  const failing = (message: string) => ({
+    query: async (sql: string) => {
+      if (sql.includes("from app.orgs")) return { rows: [{ id: "a", slug: "example" }] };
+      throw new Error(message);
+    },
+  });
+
+  it("says how to fix it", async () => {
+    await expect(loadCredentials(failing("det_decrypt_by_id: invalid ciphertext"), "example", {})).rejects.toThrow("SUPABASE_DB_ROOT_KEY");
+  });
+
+  it("leaves other database errors alone", async () => {
+    await expect(loadCredentials(failing("connection lost"), "example", {})).rejects.toThrow("connection lost");
+  });
+});
