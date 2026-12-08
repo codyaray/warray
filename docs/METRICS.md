@@ -66,7 +66,6 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 - **Renovation spend in operating expense.** A renovation period booked unit turns, supplies, flooring and painting as operating expense, which depresses trailing-12-month NOI. Not reclassified.
 - **Property tax** can lag: check the last month it was posted before reading recent NOI.
 - **Showing statuses** come from AppFolio as they are, and nearly all read Canceled, so showing counts are of showings booked, not of showings that happened.
-- **Applications** go back only as far as AppFolio's report returns them.
 - **Debt balances and payments** are empty in AppFolio's loan records, so only rate and maturity are shown.
 - **Occupancy before a lease-up** counts newly added units from the date they were created in AppFolio.
 

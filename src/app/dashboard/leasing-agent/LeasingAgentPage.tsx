@@ -33,10 +33,6 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
         { key: "rent_ready", label: "Ready", format: (v: boolean) => (v ? "Yes" : "No") }]} />
     </Card>
   );
-  const limits = (
-    <Callout><b>Limits of the data.</b> Applications go back only as far as AppFolio&apos;s report returns them, so rates are indicative.</Callout>
-  );
-
   const f = funnelTotals(d.funnel);
   const day = (iso: string | null) => (iso === null ? "" : isoDay(iso, "UTC"));
   const localDay = (key: "last_showing_at" | "next_showing_at") =>
@@ -100,7 +96,6 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
             <DataTable rows={d.appsByStatus} columns={[{ key: "status", label: "Status" }, { key: "apps", label: "Applications", numeric: true }]} />
           </Card>
         </div>
-        {limits}
       </>
     ),
     moves: (

@@ -4,7 +4,6 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 
 ## Data
 - The rent ledger shows current-tenant unpaid rent for the default group while the aged receivables snapshot shows none there, so the receivables aging charts are empty for it. Check the `aged_receivables_detail` import for that group (some runs failed).
-- Application history looks shallow; find the `rental_applications` parameter for full history (`guest_cards` took `received_on_from`).
 - Showings: AppFolio marks nearly all of them Canceled. Find out whether the showing scheduler fails to report outcomes back; until then the funnel cannot say which happened.
 - Leasing funnel: showings booked in the days just after a move-in (the listing was still up) count toward the next lease; needs a date the unit was listed again, which no report read so far gives.
 - Leasing funnel: no listing date, so there are no days-on-market or showings-per-week figures. Keeping a dated history of the posted flags would give them.

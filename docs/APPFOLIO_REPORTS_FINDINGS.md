@@ -30,7 +30,7 @@
 | `unit_turn_detail` | `unit_turn_id`, move-out and turn-end dates, days to complete, billed total |
 | `lease_expiration_detail` | not yet inspected in detail |
 | `rental_applications`, `guest_cards` | leasing funnel (leads and applications) |
-| `showings` | one per showing; `showing_id`, `unit_id`, `guest_card_id`, `showing_time` (UTC), `status`. **Empty without `showing_date_from` / `showing_date_to`**. `guest_cards` likewise returns about a month unless given `received_on_from` / `received_on_to` |
+| `showings` | one per showing; `showing_id`, `unit_id`, `guest_card_id`, `showing_time` (UTC), `status`. **Empty without `showing_date_from` / `showing_date_to`**. `guest_cards` and `rental_applications` likewise return about a month unless given `received_on_from` / `received_on_to` |
 | `loans` | `interest_rate`, `maturity_date`, lender name; **`ending_balance`, `monthly_payment` are empty** |
 | `owner_directory` | owners of the group |
 | `vendor_directory` | **account-wide, not filterable** |
