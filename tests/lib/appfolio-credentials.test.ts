@@ -42,7 +42,11 @@ describe("where credentials are sent", () => {
   it("follows a next page on the same account", () => {
     expect(nextPageUrl("https://example.appfolio.com/api/v2/reports?page=2", "example")).toBe("https://example.appfolio.com/api/v2/reports?page=2");
   });
-  it.each(["https://other.appfolio.com/x", "http://example.appfolio.com/x", "https://example.appfolio.com.evil.test/x", "https://example.appfolio.com:8443/x"])(
+  it("follows the relative path AppFolio actually sends", () => {
+    expect(nextPageUrl("/api/v2/reports/general_ledger.json?metadata_id=abc&page=2", "example"))
+      .toBe("https://example.appfolio.com/api/v2/reports/general_ledger.json?metadata_id=abc&page=2");
+  });
+  it.each(["https://other.appfolio.com/x", "http://example.appfolio.com/x", "https://example.appfolio.com.evil.test/x", "https://example.appfolio.com:8443/x", "//evil.test/x", "/\\evil.test/x"])(
     "refuses the next page %s", (next) => {
       expect(() => nextPageUrl(next, "example")).toThrow("outside this AppFolio account");
     });

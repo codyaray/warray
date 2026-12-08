@@ -30,10 +30,13 @@ export function appfolioOrigin(subdomain: string): string {
   return `https://${subdomain}.appfolio.com`;
 }
 
-/** A report's next_page_url is followed with the same credentials, so it must stay on the same account. */
+/**
+ * A report's next_page_url, usually a path, is followed with the same credentials, so it must stay on the same account.
+ */
 export function nextPageUrl(next: string, subdomain: string): string {
-  const url = new URL(next);
-  if (url.origin !== appfolioOrigin(subdomain)) throw new Error("next_page_url points outside this AppFolio account");
+  const origin = appfolioOrigin(subdomain);
+  const url = new URL(next, origin);
+  if (url.origin !== origin) throw new Error("next_page_url points outside this AppFolio account");
   return url.href;
 }
 
