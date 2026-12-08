@@ -9,6 +9,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@codyaray/ui": "github:codyaray/dev-kit#ui-v0.1.0&path:/packages/ui",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.87.0",

@@ -3,7 +3,7 @@
   "floors": {
     "all": { "lines": 42, "statements": 40, "functions": 34, "branches": 34 },
     "lib": { "lines": 64, "statements": 62, "functions": 58, "branches": 60 },
-    "components": { "lines": 53, "statements": 50, "functions": 49, "branches": 42 },
+    "components": { "lines": 59, "statements": 57, "functions": 56, "branches": 50 },
     "app": { "lines": 2, "statements": 2, "branches": 2 }
   }
 }

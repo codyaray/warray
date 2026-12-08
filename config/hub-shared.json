@@ -1,15 +1,15 @@
 {
   "note": "Files copied from Hedgie Hub (src paths are the same in both repos). `pnpm hub:drift` compares each with Hub's copy. Move them into a shared package when both apps are ready; until then a copy should only differ where the reason is written next to it.",
   "files": [
-    "src/lib/keyboard.ts", "src/lib/hooks/useHasKeyboard.ts", "src/components/Kbd.tsx", "src/lib/hooks/useBlurDelay.ts", "src/lib/hooks/useBelow.ts",
+    "src/lib/hooks/useBlurDelay.ts", "src/lib/hooks/useBelow.ts",
     "src/lib/hooks/useComboboxKeys.ts", "src/components/SortableTh.tsx", "src/lib/hooks/useTableSort.ts", "src/lib/pagination.ts", "src/lib/hooks/useDataTable.ts",
-    "src/components/DataTablePager.tsx", "src/components/DataTableSearch.tsx", "src/components/Pagination.tsx", "src/components/EntitySearch.tsx", "src/components/Tooltip.tsx",
+    "src/components/DataTablePager.tsx", "src/components/DataTableSearch.tsx", "src/components/Pagination.tsx", "src/components/EntitySearch.tsx",
     "src/components/TableKeyboardNav.tsx", "src/lib/hooks/useTableKeyboardNav.ts", "src/components/shortcuts/ShortcutsProvider.tsx", "src/components/shortcuts/ShortcutsPanel.tsx",
     "src/lib/shortcuts.ts", "src/components/Tabs.tsx", "src/lib/tab-routes.ts", "src/lib/page-title.ts", "src/lib/submit-form-on-mod-enter.ts", "src/components/Icon.tsx",
     "src/components/useSidebarMode.tsx", "src/lib/nav-mode.ts", "src/components/MobileMenuButton.tsx", "src/app/providers/ThemeProvider.tsx",
     "config/tailwind.ts", "config/vitest.mts", "tests/setup.ts", "tests/setup-jsdom.ts",
     "tests/lib/pagination.test.ts", "tests/lib/useTableSort.test.ts", "tests/lib/tab-routes.test.ts", "tests/lib/nav-mode.test.ts", "tests/lib/shortcuts.test.ts",
-    "tests/components/Kbd.test.tsx", "tests/components/Pagination.test.tsx", "tests/components/SortableTh.test.tsx", "tests/components/TableKeyboardNav.test.tsx",
+    "tests/components/Pagination.test.tsx", "tests/components/SortableTh.test.tsx", "tests/components/TableKeyboardNav.test.tsx",
     "tests/components/Tabs.test.tsx", "tests/components/useDataTable.test.tsx", "tests/components/EntitySearch.test.tsx"
   ],
   "adapted": {
@@ -19,7 +19,6 @@
     "config/vitest.mts": "Unit project only: REAM has no integration tests yet, and coverage covers src/ alone.",
     "tests/setup.ts": "Hub's sets up Supabase and Slack stand-ins; REAM needs none.",
     "tests/lib/shortcuts.test.ts": "Expectations match REAM's trimmed registry.",
-    "tests/components/Kbd.test.tsx": "Hub-only component cases removed.",
     "tests/components/Pagination.test.tsx": "Hub-only component cases removed.",
     "tests/components/TableKeyboardNav.test.tsx": "Calendar case removed.",
     "tests/components/EntitySearch.test.tsx": "Wrapper cases for Hub's member and staff pickers removed."

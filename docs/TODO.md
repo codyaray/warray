@@ -61,7 +61,10 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 
 ## Shared setup
 - Other repos do not have the worktree cleanup yet: only repos with `.claude/shared-rules.json` are synced. Each needs that manifest and a run of the sync script.
-- Move the UI code REAM copies from Hub into a package in dev-kit once Hub is ready to use it too; Hub also still has its own copies of the dev-kit scripts.
+- Switch Hub to `@codyaray/ui` for `Tooltip`, `Kbd` and the keyboard helpers; until then there are two copies and `pnpm hub:drift` no longer compares them. Needs a Hub PR.
+- Move the rest of the UI code REAM copies from Hub into that package, after Hub has switched. The shortcut registry, sidebar save, `plum` token and `track` need ways for each app to plug in its own (`docs/HUB_SHARING.md`).
+- The tooltips and keyboard-shortcuts rules name guard tests REAM does not have (native `title`, hand-rolled tooltips, shortcut drivers); add them or trim the rules.
+- Hub also still has its own copies of the dev-kit scripts.
 
 ## Testing
 - Auto-merge needs the `GH_TOKEN_AUTO_MERGE` secret on GitHub: put it in `.env.shared` and run `node scripts/env-sync.ts github`.
