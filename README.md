@@ -25,6 +25,15 @@ node --env-file=.env.local scripts/appfolio-discover.ts groups --match warray
 node --env-file=.env.local scripts/appfolio-import.ts --group <id> [--resume]
 ```
 
+## Every night
+
+```bash
+node --env-file=.env.local scripts/nightly-import.ts   # every organization with saved credentials, every group in app.property_groups
+node scripts/schedule-import.ts install [--hour 2]     # run it daily on this Mac (launchd); also: status, uninstall
+```
+
+An ordinary night asks for the last 3 months of the monthly reports (`--months`) and everything else in full; a group's whole history is fetched again when it is about a week old (`--full-every-days`). Install from the main checkout, after `supabase migration up`, and again after changing the Node version. It runs whatever is checked out there, and needs Docker and Supabase running. Results: `.local-data/nightly-import.log`, a notification on failure, and a warning in the app when data is over 36 hours old or a report failed.
+
 ## The Vault key
 
 Saved AppFolio credentials are encrypted with `SUPABASE_DB_ROOT_KEY` from `.env.local`; without it the Supabase CLI uses a key that is public. The stack takes it from the directory you run `supabase start` in, so start it from a checkout whose `.env.local` has the line. Started without it, nothing is lost: restart from the right checkout. If the key itself is lost, enter the credentials again. It protects copies of the database, not against someone who can read your files.

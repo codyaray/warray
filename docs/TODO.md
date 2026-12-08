@@ -3,7 +3,8 @@
 Things decided against or deferred, so they are not lost. See `.claude/rules/defer-to-todo.md`.
 
 ## Data
-- The rent ledger shows current-tenant unpaid rent for the default group while the aged receivables snapshot shows none there, so the receivables aging charts are empty for it. Check the `aged_receivables_detail` import for that group (some runs failed).
+- A property in two property groups can still appear twice in snapshot reports other than receivables and delinquency (rent roll, units), when the two groups' rows differ. No property is in two groups today. `bronze.sync_runs.property_ids` now records what each call asked about, which a fix could use.
+- The receivables aging charts were seen empty for one property group while the rent ledger showed unpaid rent there. The likely cause (only the newest import day of the organization was shown) is fixed by `20261210010000`; compare that group with AppFolio's aged receivables after applying it, then remove this.
 - Showings: AppFolio marks nearly all of them Canceled. Find out whether the showing scheduler fails to report outcomes back; until then the funnel cannot say which happened.
 - Leasing funnel: showings booked in the days just after a move-in (the listing was still up) count toward the next lease; needs a date the unit was listed again, which no report read so far gives.
 - Leasing funnel: no listing date, so there are no days-on-market or showings-per-week figures. Keeping a dated history of the posted flags would give them.
@@ -38,6 +39,15 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Notes have no due date, so insurance renewals, inspections and court dates do not remind anyone.
 - No drafted commentary: a summary of what changed could be generated for the writer to edit.
 
+## Scheduled imports
+- Hosted scheduling: the nightly import runs on the owner's Mac. Once hosting is approved, run `node scripts/nightly-import.ts --allow-remote` from a scheduler with `DATABASE_URL` set to a direct connection as the database owner (a transaction-mode pooler would drop the import lock), add an alert that does not depend on a Mac notification, and keep its log somewhere durable.
+- A Mac asleep at the scheduled time runs the import when it wakes (several missed nights make one run). Powered off or logged out, nothing runs until the next scheduled time; only the in-app warning shows it. Waking the Mac for it would need `pmset repeat`, which needs an administrator.
+- Docker and Supabase are not started by the nightly job; if they are down it fails and notifies.
+- If `.env.local` or the Node binary is gone, the job dies before it can notify; see `schedule-import.ts status` and `.local-data/nightly-import.stderr.log`.
+- `appfolio-discover.ts` does not take the import lock, so a probe during an import can still draw a 429 for both.
+- A group that was imported by hand but is not in `app.property_groups` is not refreshed nightly.
+- Old receivables and delinquency snapshots accumulate, one per day per group; add a retention rule when size matters.
+
 ## Access
 - **Hosting is not set up**, so sign-in works against the local stack only (`db-core` refuses any other database). Deploying needs a hosted Supabase project with the `config.toml` auth settings and `supabase/templates/sign_in.html` applied (email confirmation on), an SMTP sender, the env vars declared in `config/env-vars.ts`, and security headers.
 - Sign-in rate limits are Supabase's, counted per IP address, and every request comes from the app server: one person can use up everyone's allowance. Before hosting, forward the visitor's address or add a captcha.
@@ -54,7 +64,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Some accounts are still recognised by name, so another customer's differently named ones are missed silently: "Property Tax" and "Property Insurance" (the P&L's big three, stabilised NOI), prepaid rent, security deposit and capital accounts in cash movements, and the utility flag in Insights. Needs roles for tax and insurance on `/settings/accounts`.
 - An organization with no account for a role (no parking, no management card) is warned about it for good; add a "we have none" choice to the mapping.
 - Account mapping changes are not audit-logged.
-- Imports are run by hand: schedule syncs per organization. Needs hosting, a job that runs the importer for each organization with its saved credentials, and a place to keep each one's property group.
+- Property groups are added to `app.property_groups` by hand; the nightly import skips an organization that has none. Needs a screen.
 - AppFolio credentials can be saved or replaced at `/settings/appfolio`, not removed or tested there, and changes are not audit-logged. Supabase also lets `service_role` read Vault: before hosting, keep that key out of the app.
 - Cost-type rules take a customer's regular expression and run it in the database: add a statement timeout or restrict the syntax.
 - Someone who takes over the app server holds both database logins and can reach every organization. `app.org_id` is still chosen by the app: for a hosted service, derive it from the signed-in user's token.

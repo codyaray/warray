@@ -40,6 +40,7 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 | Payment allocation | First in, first out per tenant ledger: a payment clears the oldest unpaid balance, then the current charge; any excess is prepaid. Computed from monthly totals, so it can differ from AppFolio's allocation of a single payment to a single charge. | `gold.rent_ledger` |
 | Current arrears | Unpaid rent (ending balance > 0) on ledgers with a charge or payment that month. | `gold.rent_collection_monthly.arrears_current` |
 | Former-tenant balances | Unpaid rent on ledgers with no charge or payment that month (past tenants). AppFolio's aging report omits these. | `balance_former_tenants` |
+| Tenant receivables and aging | AppFolio's aged receivables detail, taken once a day per property group. Each group shows its own newest successful snapshot, so groups can be as of different days. A property in several groups is read from the newest of them only. | `silver.receivables` |
 | NOI | Revenue (Income and Other Income accounts) − operating expenses (AppFolio "Expense" accounts), cash basis. Debt, escrow, distributions and contributions are excluded. | `gold.pnl_monthly` |
 | DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (mapped roles). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
@@ -84,7 +85,7 @@ Listed with source and confidence in `src/lib/benchmarks.ts`. Metrics with no cr
 
 - **Operating cash by owner entity**: ledger balance of the operating-cash accounts, netted across the entity's buildings in view. Not the bank's balance, and an account outside the imported property groups is not in it.
 - **After bills** = operating cash − unpaid bills. **Cover** = after bills ÷ average monthly operating expense and debt service (last 12 closed months, so one-off repairs raise it). Graded as on `/cash`: under 1.5 months is Low, under 3 is Watch.
-- **Delinquency**: AppFolio's delinquency report as of the newest import of each property group (`silver.delinquency`), balances above zero. Only the latest three tags are shown.
+- **Delinquency**: AppFolio's delinquency report as of the newest import of each property group (`silver.delinquency`), balances above zero. A property in several groups is read from the newest of them only, as for receivables. Only the latest three tags are shown.
 - **Leasing**: the leasing funnel above.
 - **Maintenance**: work orders opened and completed in the last 30 days, those still open, and the ten largest bills dated in that window (any account, distributions included).
 - **Notes** (`app.owner_notes`): about a property group, building or unit. Open until marked done, then shown struck through for 30 days. A unit's open notes also appear on its delinquency or leasing row.
