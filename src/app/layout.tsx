@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import AppHeader from "@/components/AppHeader";
 import AppNavigation from "@/components/AppNavigation";
+import { ImportWarning } from "@/components/ImportWarning";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { ScopePicker } from "@/components/ScopePicker";
 import { SessionSwitcher } from "@/components/SessionSwitcher";
@@ -58,7 +59,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   {!devUser() && <SignOutButton email={email} />}
                 </AppHeader>
                 <ShortcutsLayout>
-                  <main className="min-w-0 flex-1 overflow-auto p-4">{children}</main>
+                  <main className="min-w-0 flex-1 overflow-auto p-4">
+                    {session && <ImportWarning roles={session.roles} />}
+                    {children}
+                  </main>
                 </ShortcutsLayout>
               </ShortcutsProvider>
             </div>
