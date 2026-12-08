@@ -89,9 +89,9 @@ function buildJobs(): Job[] {
   for (const report of ["property_directory", "unit_directory", "rent_roll", "unit_turn_detail", "lease_expiration_detail",
     "loans", "owner_directory", "rentable_items"]) jobs.push({ report, scope: "", body: { ...scoped } });
   jobs.push({ report: "tenant_directory", scope: "", body: { ...scoped, tenant_statuses: "all" } });
-  // Without a received range guest_cards returns only about the last month.
+  // Without a received range these two return only about the last month.
   jobs.push({ report: "guest_cards", scope: "", body: { ...scoped, received_on_from: `${since}-01`, received_on_to: today } });
-  jobs.push({ report: "rental_applications", scope: "", body: { ...scoped, from_date: `${since}-01` } });
+  jobs.push({ report: "rental_applications", scope: "", body: { ...scoped, received_on_from: `${since}-01`, received_on_to: today } });
   // Without showing_date_from/to the report returns nothing. Upcoming showings are included, hence the end date ahead.
   const ahead = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
   jobs.push({ report: "showings", scope: "", body: { ...scoped, showing_date_from: `${since}-01`, showing_date_to: ahead } });

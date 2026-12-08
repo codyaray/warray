@@ -33,10 +33,6 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
         { key: "rent_ready", label: "Ready", format: (v: boolean) => (v ? "Yes" : "No") }]} />
     </Card>
   );
-  const limits = (
-    <Callout><b>Limits of the data.</b> Applications go back only as far as AppFolio&apos;s report returns them, so rates are indicative.</Callout>
-  );
-
   const f = funnelTotals(d.funnel);
   const day = (iso: string | null) => (iso === null ? "" : isoDay(iso, "UTC"));
   const localDay = (key: "last_showing_at" | "next_showing_at") =>
@@ -52,7 +48,7 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
         <Tile label="Approved" value={fmt(f.approved, "num")} note="Approved or converted" />
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
-        <Card title="Funnel by unit" desc="Vacant, on notice or with an open application. Counts start at the last tenant's move-in.">
+        <Card title="Funnel by unit" desc="Vacant, on notice, being evicted or with an open application. Counts start at the last tenant's move-in.">
           <DataTable itemLabel="units" rows={d.funnel.map((u) => ({ ...u, listed: listedOn(u), stage: stage(u) }))} columns={[
             { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "rent_roll_status", label: "Status" },
             { key: "days_vacant", label: "Days vacant", numeric: true }, { key: "listed", label: "Listed" },
@@ -100,7 +96,6 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
             <DataTable rows={d.appsByStatus} columns={[{ key: "status", label: "Status" }, { key: "apps", label: "Applications", numeric: true }]} />
           </Card>
         </div>
-        {limits}
       </>
     ),
     moves: (
