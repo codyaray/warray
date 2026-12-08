@@ -16,6 +16,6 @@
     "new-env-var",
     "avoid-shell-complexity"
   ],
-  "bundles": ["postgres", "nextjs", "hub-ui"],
+  "bundles": ["postgres", "nextjs", "ui-conventions"],
   "kits": ["coverage"]
 }
