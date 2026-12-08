@@ -13,6 +13,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/asset-manager", title: "Asset manager", icon: "📈", permission: "dashboard.asset_manager" },
       { href: "/dashboard/accountant", title: "Accountant", icon: "🧾", permission: "dashboard.accountant" },
       { href: "/dashboard/leasing-agent", title: "Leasing agent", icon: "🔑", permission: "dashboard.leasing_agent" },
+      { href: "/owner", title: "Owner view", icon: "🤝", permission: "owner.read" },
     ],
   },
   {

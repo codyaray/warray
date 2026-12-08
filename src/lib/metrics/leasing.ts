@@ -2,6 +2,19 @@ import type { FunnelUnit } from "@/lib/leasing-funnel";
 import { inScope, sq } from "@/lib/scope";
 import type { Monthly } from "./accountant";
 
+/** One row per unit to fill, from `gold.leasing_funnel`. */
+export const leasingFunnel = (ids: number[] | null) =>
+  sq<FunnelUnit & { unit_id: number }>(`
+    select f.unit_id, f.property_name, f.unit_name, f.rent_roll_status, f.advertised_rent, f.days_vacant, f.posted_to_website, f.posted_to_internet,
+           f.leads, f.showings, f.showings_completed, f.showings_canceled,
+           to_char(f.last_showing_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as last_showing_at,
+           to_char(f.next_showing_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as next_showing_at,
+           f.applications, f.applications_open, f.applications_screened, f.applications_approved,
+           (select a.status from silver.applications a
+            where a.org_id = f.org_id and a.unit_id = f.unit_id and coalesce(a.status, '') not in ('Canceled', 'Denied', 'Converted')
+            order by a.received_on desc limit 1) as open_status
+    from gold.leasing_funnel f where ${inScope('f.property_id')} order by f.days_vacant desc nulls last, f.property_name, f.unit_name`, ids);
+
 export async function leasingData(ids: number[] | null) {
   const [tiles, vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications] = await Promise.all([
     sq<{
@@ -45,16 +58,7 @@ export async function leasingData(ids: number[] | null) {
       select to_char(date_trunc('month', lease_to),'YYYY-MM') as month, count(*)::int expiring, round(sum(rent))::int rent_at_risk
       from silver.units where lease_to >= date_trunc('month', current_date) and lease_to < date_trunc('month', current_date) + interval '12 months' and ${inScope('property_id')}
       group by 1 order by 1`, ids),
-    sq<FunnelUnit>(`
-      select f.property_name, f.unit_name, f.rent_roll_status, f.advertised_rent, f.days_vacant, f.posted_to_website, f.posted_to_internet,
-             f.leads, f.showings, f.showings_completed, f.showings_canceled,
-             to_char(f.last_showing_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as last_showing_at,
-             to_char(f.next_showing_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as next_showing_at,
-             f.applications, f.applications_open, f.applications_screened, f.applications_approved,
-             (select a.status from silver.applications a
-              where a.org_id = f.org_id and a.unit_id = f.unit_id and coalesce(a.status, '') not in ('Canceled', 'Denied', 'Converted')
-              order by a.received_on desc limit 1) as open_status
-      from gold.leasing_funnel f where ${inScope('f.property_id')} order by f.days_vacant desc nulls last, f.property_name, f.unit_name`, ids),
+    leasingFunnel(ids),
     sq<{ property_name: string | null; unit_name: string | null; received_on: string; status: string; screening: string | null; screened_on: string | null; fee_paid: string | null; decided_on: string | null; desired_move_in: string | null }>(`
       select u.property_name, u.unit_name, to_char(a.received_on, 'YYYY-MM-DD') as received_on, a.status, a.screening,
              to_char(a.screened_on, 'YYYY-MM-DD') as screened_on, a.fee_paid,

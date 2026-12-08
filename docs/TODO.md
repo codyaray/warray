@@ -32,6 +32,13 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Monthly charts on P&L, Cash flow and Cash always show the last 24 months, whatever period is picked; an older range changes the totals and tables only. Needs the trend queries to take the period.
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
 
+## Owner view
+- Owners cannot sign in to it: only admins and asset managers see `/owner`. An owner login needs an `owner` role, per-building grants (see Access) and hosting, and a decision on whether owners see residents' names.
+- Bank balances are the ledger's. Real balances, and partnership accounts AppFolio does not hold, need a bank feed or a hand-entered balance with its date; until then write a Bank balances note.
+- It is always "today": nothing is frozen per month, and there is no email or PDF to send and no "what changed since the last update". Needs a stored snapshot per month.
+- Notes have no due date, so insurance renewals, inspections and court dates do not remind anyone.
+- No drafted commentary: a summary of what changed could be generated for the writer to edit.
+
 ## Access
 - **Hosting is not set up**, so sign-in works against the local stack only (`db-core` refuses any other database). Deploying needs a hosted Supabase project with the `config.toml` auth settings and `supabase/templates/sign_in.html` applied (email confirmation on), an SMTP sender, the env vars declared in `config/env-vars.ts`, and security headers.
 - Sign-in rate limits are Supabase's, counted per IP address, and every request comes from the app server: one person can use up everyone's allowance. Before hosting, forward the visitor's address or add a captcha.
