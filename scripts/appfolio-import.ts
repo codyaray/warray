@@ -87,9 +87,14 @@ function buildJobs(): Job[] {
   const jobs: Job[] = [];
   // Directories and snapshots: the group filter is applied; scope is empty (content hash gives versions).
   for (const report of ["property_directory", "unit_directory", "rent_roll", "unit_turn_detail", "lease_expiration_detail",
-    "guest_cards", "loans", "owner_directory", "rentable_items"]) jobs.push({ report, scope: "", body: { ...scoped } });
+    "loans", "owner_directory", "rentable_items"]) jobs.push({ report, scope: "", body: { ...scoped } });
   jobs.push({ report: "tenant_directory", scope: "", body: { ...scoped, tenant_statuses: "all" } });
+  // Without a received range guest_cards returns only about the last month.
+  jobs.push({ report: "guest_cards", scope: "", body: { ...scoped, received_on_from: `${since}-01`, received_on_to: today } });
   jobs.push({ report: "rental_applications", scope: "", body: { ...scoped, from_date: `${since}-01` } });
+  // Without showing_date_from/to the report returns nothing. Upcoming showings are included, hence the end date ahead.
+  const ahead = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+  jobs.push({ report: "showings", scope: "", body: { ...scoped, showing_date_from: `${since}-01`, showing_date_to: ahead } });
   jobs.push({ report: "work_order", scope: "", body: { ...scoped, work_order_statuses: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], status_date_range_from: `${since}-01`, status_date_range_to: today } });
   // As-of reports: one scope per day imported, so a later run adds a new dated version.
   for (const report of ["aged_receivables_detail"]) jobs.push({ report, scope: today, body: { ...scoped, occurred_on_to: today } });

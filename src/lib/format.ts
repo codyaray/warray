@@ -32,3 +32,8 @@ export function monthLabel(m: string): string {
 }
 
 export const pct = (num: number, den: number): number | null => (den ? (100 * num) / den : null);
+
+/** The calendar day (YYYY-MM-DD) of a timestamp in a time zone; the runtime's own if none is given. */
+export function isoDay(iso: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}

@@ -1,7 +1,9 @@
 import { Chart } from "@/components/Chart";
+import { LocalDate } from "@/components/LocalDate";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
-import { fmt } from "@/lib/format";
+import { fmt, isoDay } from "@/lib/format";
+import { funnelTotals, listedOn, stage, type FunnelUnit } from "@/lib/leasing-funnel";
 import { leasingData } from "@/lib/metrics/leasing";
 import { getScope } from "@/lib/scope";
 import { LA_BASE, LA_TABS, type LaTab } from "./tabs";
@@ -10,7 +12,7 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
   const scope = await getScope();
   const d = await leasingData(scope.ids);
   const t = d.tiles;
-  const conv = t.leads_total ? (100 * t.apps_total) / t.leads_total : null;
+  const conv = t.leads_since_first_app ? (100 * t.apps_total) / t.leads_since_first_app : null;
   const exp90 = d.expirations.slice(0, 3).reduce((s, r) => s + (r.expiring as number), 0);
 
   const tVacant = <Tile href={`${LA_BASE}/moves`} label="Vacant units" value={fmt(t.vacant, "num")} note={`${t.ready_vacant} rent-ready · ${t.notice} on notice`} status={t.vacant === 0 ? "good" : t.vacant > 3 ? "serious" : "warning"} bench="physicalOccupancy" />;
@@ -18,11 +20,11 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
   const tAsk = <Tile href="/dashboard/asset-manager/income" label="Asking rent vs market (vacant)" value={t.avg_ask_vs_market === null ? "n/a" : fmt(t.avg_ask_vs_market, "pct")} note="Advertised rent over market rent" />;
   const tLeads = <Tile href={`${LA_BASE}/pipeline`} label="Leads, last 30 days" value={fmt(t.leads_30d, "num")} note={`${fmt(t.leads_total, "num")} on file since ${t.first_lead?.slice(0, 10) ?? "n/a"}`} />;
   const tApps = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications → approved" value={`${t.apps_approved} of ${t.apps_total}`} note={t.avg_days_conv === null ? "No conversion time yet" : `Avg ${fmt(t.avg_days_conv, "days")} to convert`} />;
-  const tConv = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications per lead" value={conv === null ? "n/a" : fmt(conv, "pct")} note="Report window is short; see note" bench="leadToLease" />;
+  const tConv = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications per lead" value={conv === null ? "n/a" : fmt(conv, "pct")} note="Over the days both reports cover" bench="leadToLease" />;
   const tExp = <Tile href={`${LA_BASE}/moves`} label="Leases expiring, next 90 days" value={fmt(exp90, "num")} note="Renewal or re-let pipeline" bench="renewalRate" />;
 
   const toFill = (
-    <Card title="Units to fill" desc="Vacant or on notice, oldest vacancy first.">
+    <Card title="Units to fill" desc="Vacant or on notice, oldest vacancy first." href={`${LA_BASE}/funnel`} hrefLabel="Funnel">
       <DataTable rows={d.vacant} columns={[
         { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "rent_roll_status", label: "Status" },
         { key: "bedrooms", label: "Beds", numeric: true }, { key: "advertised_rent", label: "Asking", numeric: true, format: (v: number) => fmt(v, "usd") },
@@ -32,7 +34,47 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
     </Card>
   );
   const limits = (
-    <Callout><b>Limits of the data.</b> AppFolio&apos;s lead and application reports currently return only about the last month ({t.first_lead?.slice(0, 10) ?? "n/a"} onward), so funnel rates are indicative and there is no multi-month lead trend yet. Tours and showings are not in the reports we can read.</Callout>
+    <Callout><b>Limits of the data.</b> Applications go back only as far as AppFolio&apos;s report returns them, so rates are indicative.</Callout>
+  );
+
+  const f = funnelTotals(d.funnel);
+  const day = (iso: string | null) => (iso === null ? "" : isoDay(iso, "UTC"));
+  const localDay = (key: "last_showing_at" | "next_showing_at") =>
+    function ShowingDay(r: Record<string, unknown>) { return r[key] ? <LocalDate iso={String(r[key])} /> : ""; };
+  const funnel = (
+    <>
+      <div className="tiles">
+        <Tile label="Listed" value={`${f.listed} of ${f.units}`} note="Units to fill that AppFolio has posted" />
+        <Tile label="Leads" value={fmt(f.leads, "num")} note="For these units" />
+        <Tile label="Showings" value={fmt(f.showings, "num")} note={f.lastShowing === null ? "None recorded" : `Most recent ${day(f.lastShowing)}`} />
+        <Tile label="Applications" value={fmt(f.applications, "num")} note={`${f.open} still open`} />
+        <Tile label="Screened" value={fmt(f.screened, "num")} note="Applications with a screening date" />
+        <Tile label="Approved" value={fmt(f.approved, "num")} note="Approved or converted" />
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
+        <Card title="Funnel by unit" desc="Vacant, on notice or with an open application. Counts start at the last tenant's move-in.">
+          <DataTable itemLabel="units" rows={d.funnel.map((u) => ({ ...u, listed: listedOn(u), stage: stage(u) }))} columns={[
+            { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "rent_roll_status", label: "Status" },
+            { key: "days_vacant", label: "Days vacant", numeric: true }, { key: "listed", label: "Listed" },
+            { key: "leads", label: "Leads", numeric: true }, { key: "showings", label: "Showings", numeric: true },
+            { key: "showings_canceled", label: "Marked canceled", numeric: true },
+            { key: "last_showing_at", label: "Last showing", format: (v: FunnelUnit["last_showing_at"]) => day(v), render: localDay("last_showing_at") },
+            { key: "next_showing_at", label: "Next showing", format: (v: FunnelUnit["next_showing_at"]) => day(v), render: localDay("next_showing_at") },
+            { key: "applications", label: "Applications", numeric: true }, { key: "stage", label: "Furthest stage" }]} />
+        </Card>
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
+        <Card title="Applications" desc="Every application on file, newest first, with AppFolio's own status. No applicant names.">
+          <DataTable itemLabel="applications" rows={d.applications} columns={[
+            { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "received_on", label: "Received" },
+            { key: "status", label: "AppFolio status" }, { key: "screening", label: "Screening" }, { key: "screened_on", label: "Screened" },
+            { key: "fee_paid", label: "Fee paid" }, { key: "decided_on", label: "Decided" }, { key: "desired_move_in", label: "Wants to move in" }]} />
+        </Card>
+      </div>
+      {f.showings > 0 && (
+        <Callout><b>Check showing statuses.</b> AppFolio marks {fmt(f.canceled, "num")} of these {fmt(f.showings, "num")} showings canceled and {fmt(f.completed, "num")} completed, so the count is of showings booked, not showings known to have happened.</Callout>
+      )}
+    </>
   );
 
   const panels = {
@@ -40,17 +82,18 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
       <>
         <div className="tiles">{tVacant}{tDays}{tAsk}{tLeads}{tApps}{tExp}</div>
         <div className="cards" style={{ marginTop: 8 }}>{toFill}</div>
-        <p className="more">More on the other tabs: leads and applications, and move-ins, move-outs and lease expirations.</p>
+        <p className="more">More on the other tabs: the funnel by unit, leads and applications, and move-ins, move-outs and lease expirations.</p>
       </>
     ),
+    funnel,
     pipeline: (
       <>
         <div className="tiles">{tLeads}{tApps}{tConv}</div>
         <div className="cards" style={{ marginTop: 8 }}>
-          <Card title="New leads per week, by source" desc="Guest cards received.">
+          <Card title="New leads per week, by source" desc="Guest cards received, last 26 weeks.">
             <Chart drill="/drill/leads?x={x}" data={d.leadsWeekly} x="month" xKind="text" fmt="num" stacked series={[{ key: "showmojo", label: "ShowMojo" }, { key: "zillow", label: "Zillow" }, { key: "apartments_com", label: "Apartments.com" }, { key: "other", label: "Other / none" }]} />
           </Card>
-          <Card title="Leads by source" desc="Where inquiries come from.">
+          <Card title="Leads by source" desc="Where inquiries came from, last 12 months.">
             <DataTable rows={d.leadsBySource} columns={[{ key: "source", label: "Source" }, { key: "leads", label: "Leads", numeric: true }]} />
           </Card>
           <Card title="Applications by status">
