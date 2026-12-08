@@ -46,7 +46,7 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 
 ## Leasing funnel
 
-`gold.leasing_funnel`, one row per unit to fill: vacant or on notice by the rent roll, or with an application still open.
+`gold.leasing_funnel`, one row per unit to fill: vacant, on notice or being evicted by the rent roll, or with an application still open.
 
 - **Window**: activity after the last tenancy's move-in (all of it if the unit has never been let).
 - **Listed**: AppFolio's `posted_to_website` and `posted_to_internet` flags on the unit.
@@ -78,6 +78,17 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 ## Benchmarks
 
 Listed with source and confidence in `src/lib/benchmarks.ts`. Metrics with no credible public source (economic occupancy, delinquency, loss to lease, Chicago management fee) say so instead of showing a number.
+
+## Owner view
+
+`/owner`, the partnership update (`src/lib/metrics/owner.ts`, `src/lib/owner.ts`). It follows the scope filter.
+
+- **Operating cash by owner entity**: ledger balance of the operating-cash accounts, netted across the entity's buildings in view. Not the bank's balance, and an account outside the imported property groups is not in it.
+- **After bills** = operating cash − unpaid bills. **Cover** = after bills ÷ average monthly operating expense and debt service (last 12 closed months, so one-off repairs raise it). Graded as on `/cash`: under 1.5 months is Low, under 3 is Watch.
+- **Delinquency**: AppFolio's delinquency report as of the newest import of each property group (`silver.delinquency`), balances above zero. Only the latest three tags are shown.
+- **Leasing**: the leasing funnel above.
+- **Maintenance**: work orders opened and completed in the last 30 days, those still open, and the ten largest bills dated in that window (any account, distributions included).
+- **Notes** (`app.owner_notes`): about a property group, building or unit. Open until marked done, then shown struck through for 30 days. A unit's open notes also appear on its delinquency or leasing row.
 
 ## Navigation and scope
 

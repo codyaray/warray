@@ -26,6 +26,9 @@ const GRANTS = {
   "cost_rules.write": ["asset_manager", "accountant"],
   "investments.read": ["asset_manager"], // value, debt, equity, returns
   "investments.write": ["asset_manager"],
+  // The owner view names residents and shows cash for every building, and there are no per-building grants yet.
+  "owner.read": ["asset_manager"],
+  "owner.write": ["asset_manager"],
   "data.read": [], // what has been imported
   "org.manage": [], // organization name, members and roles
 } as const satisfies Record<string, readonly Role[]>;

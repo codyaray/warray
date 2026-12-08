@@ -2,6 +2,7 @@ import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
 import { Breadcrumb, Callout, Card, DataTable, Tile } from "@/components/ui";
+import { coverStatus } from "@/lib/cover";
 import { fmt } from "@/lib/format";
 import { cashByProperty, cashMovements, cashSeries, escrowHistory } from "@/lib/metrics/cashflow";
 import { accountText } from "@/lib/metrics/accounts";
@@ -55,7 +56,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       <MissingAccounts needs={["operating_cash", "reserve_cash", "deposit_cash", "deposit_liability", "escrow", "rent_income", "interest", "principal", "capital_asset", "card_payable", "expense_groups"]} />
 
       <div className="tiles">
-        <Tile href="#cash-why" label="Operating cash" value={usd(tot.operating)} note={`Covers ${months(cover)} of expenses and debt service (${usd(tot.need)} a month, last 12 months)`} status={cover === null ? undefined : cover >= 3 ? "good" : cover >= 1.5 ? "warning" : "serious"} />
+        <Tile href="#cash-why" label="Operating cash" value={usd(tot.operating)} note={`Covers ${months(cover)} of expenses and debt service (${usd(tot.need)} a month, last 12 months)`} status={coverStatus(cover)} />
         <Tile href="/cash?trace=cash#cash-total" label="Required reserve" value={usd(tot.required)} note={tot.required > 0 ? `${usd(tot.units ? tot.required / tot.units : 0)} per unit, set in AppFolio. Held in a reserve account: ${usd(tot.reserves)}` : "No reserve is set in AppFolio for these buildings"}
           status={tot.required > 0 ? (above >= 0 ? "good" : "serious") : undefined} />
         <Tile href="#cash-escrow" label="Lender escrow held" value={usd(tot.escrow)} note={noRecentRelease ? "Ledger total. No tax or insurance release recorded since last year, so likely overstated" : "Ledger total of tax and insurance money the lender holds; not spendable"} />

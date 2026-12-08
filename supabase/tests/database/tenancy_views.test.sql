@@ -49,7 +49,8 @@ insert into fixtures values
   ('loans', '', '[{"loan_id":"1","property_id":"1"}]'),
   ('aged_receivables_detail', '2024-01-31', '[{"property_id":"1","unit_id":"1","amount_receivable":"10.00"}]'),
   ('annual_budget_comparative', '2024-01', '[{"account_name":"Total Operating Income","mtd_actual":"900.00"}]'),
-  ('rentable_items', '', '[{"property_id":"1","rentable_item_name":"Spot 1"}]');
+  ('rentable_items', '', '[{"property_id":"1","rentable_item_name":"Spot 1"}]'),
+  ('delinquency', '2024-01-31', '[{"property_id":"1","unit_id":"1","occupancy_id":"1","amount_receivable":"10.00"}]');
 
 select pg_temp.import(o, f.report, f.scope, f.rows) from unnest(array[:'a', :'b']::uuid[]) o cross join fixtures f;
 insert into app.account_mapping (org_id, account_number, role, expense_group)
