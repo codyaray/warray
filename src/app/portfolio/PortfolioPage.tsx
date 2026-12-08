@@ -131,7 +131,7 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Estimated value by building" desc="Stabilised NOI ÷ cap rate, low and high of the range (or your appraisal).">
-            <Chart data={props.map((p) => ({ name: p.name, low: Math.round(p.value_low), high: Math.round(p.value_high) }))} x="name" xKind="text" fmt="usd" series={[{ key: "low", label: `At ${settings.cap_rate_high}% cap`, kind: "bar" }, { key: "high", label: `At ${settings.cap_rate_low}% cap`, kind: "bar", color: 1 }]} />
+            <Chart drill="/pnl?e=p:{x}" drillKey="id" data={props.map((p) => ({ id: p.property_id, name: p.name, low: Math.round(p.value_low), high: Math.round(p.value_high) }))} x="name" xKind="text" fmt="usd" series={[{ key: "low", label: `At ${settings.cap_rate_high}% cap`, kind: "bar" }, { key: "high", label: `At ${settings.cap_rate_low}% cap`, kind: "bar", color: 1 }]} />
           </Card>
         </div>
         {inputsNote}

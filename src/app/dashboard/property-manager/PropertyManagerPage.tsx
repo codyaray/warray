@@ -62,13 +62,13 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
             <Chart data={d.collection} x="month" fmt="usd" series={[{ key: "scheduled", label: "Scheduled", kind: "line" }, { key: "collected_in_month", label: "Collected in month", kind: "area", color: 1 }]} />
           </Card>
           <Card title="Current tenants: unpaid rent at month-end" desc="Rent still owed by tenants charged that month, after applying every payment oldest-first.">
-            <Chart data={d.collection} x="month" fmt="usd" series={[{ key: "arrears_current", label: "Unpaid rent", kind: "bar" }]} />
+            <Chart drill="/drill/unpaid-rent?x={x}" data={d.collection} x="month" fmt="usd" series={[{ key: "arrears_current", label: "Unpaid rent", kind: "bar" }]} />
           </Card>
           <Card title="Former-tenant balances on the books" desc="Unpaid rent from tenants with no charges or payments. AppFolio's aging report leaves these out; most have had no payment for years.">
-            <Chart data={d.collection} x="month" fmt="usd" series={[{ key: "balance_former_tenants", label: "Former-tenant balance", kind: "bar", color: 1 }]} />
+            <Chart drill="/drill/former-balances?x={x}" data={d.collection} x="month" fmt="usd" series={[{ key: "balance_former_tenants", label: "Former-tenant balance", kind: "bar", color: 1 }]} />
           </Card>
           <Card title="Delinquency aging" desc="Open tenant balances by age, AppFolio snapshot.">
-            <Chart data={d.delinquency} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Amount", kind: "bar" }]} />
+            <Chart drill="/drill/receivables?x={x}" data={d.delinquency} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Amount", kind: "bar" }]} />
           </Card>
           <Card title="Largest open balances by unit" desc="Unit and amount only.">
             <DataTable rows={d.delinquentUnits} columns={[{ key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "amount", label: "Owed", numeric: true, format: (v: number) => fmt(v, "usd") }, { key: "oldest", label: "Oldest (days)", numeric: true }]} />
@@ -85,7 +85,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card href="/insights/maintenance" hrefLabel="Repeat requests" title="Work orders opened vs completed" desc="By month.">
-            <Chart data={d.woMonthly} x="month" fmt="num" series={[{ key: "opened", label: "Opened", kind: "bar" }, { key: "completed", label: "Completed", kind: "bar", color: 1 }]} />
+            <Chart drill="/drill/work-orders?x={x}" data={d.woMonthly} x="month" fmt="num" series={[{ key: "opened", label: "Opened", kind: "bar" }, { key: "completed", label: "Completed", kind: "bar", color: 1 }]} />
           </Card>
           <Card title="Resident requests: days to complete" desc="Average from created to completed, by completion month." bench="workOrderDays">
             <Chart data={d.woMonthly} x="month" fmt="days" series={[{ key: "resident_days_to_complete", label: "Avg days", kind: "line" }]} />
@@ -104,7 +104,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
         <div className="tiles">{tLeases}<Tile href="/dashboard/leasing-agent" label="Rent not earning (vacant units)" value={fmt(d.vacantRent, "usd")} note="Market rent per month of vacant units" />{tOcc}</div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Lease expirations, next 12 months" desc="Leases ending by month.">
-            <Chart data={d.expirations} x="month" fmt="num" series={[{ key: "expiring", label: "Leases ending", kind: "bar" }]} />
+            <Chart drill="/drill/lease-ends?x={x}" data={d.expirations} x="month" fmt="num" series={[{ key: "expiring", label: "Leases ending", kind: "bar" }]} />
           </Card>
           <Card title="Property scorecard" desc="Where to look first. Lowest occupancy at the top.">
             <DataTable rows={d.byProperty} columns={[

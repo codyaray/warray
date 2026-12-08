@@ -42,7 +42,7 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
   );
   const cRcpt = (
     <Card title="Rent receipts by payment method" desc="Credits to Rent Income, by transaction type.">
-      <Chart data={d.receipts} x="month" fmt="usd" stacked series={[{ key: "card", label: "Card" }, { key: "ach", label: "eCheck / ACH" }, { key: "check_cash", label: "Check / cash" }, { key: "other", label: "Other" }]} />
+      <Chart drill="/drill/receipts?x={x}" data={d.receipts} x="month" fmt="usd" stacked series={[{ key: "card", label: "Card" }, { key: "ach", label: "eCheck / ACH" }, { key: "check_cash", label: "Check / cash" }, { key: "other", label: "Other" }]} />
     </Card>
   );
 
@@ -66,7 +66,7 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
         <div className="tiles">{tAp}</div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Payables aging" desc="Unpaid bills by days past due date.">
-            <Chart data={d.apAging} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Unpaid", kind: "bar" }]} />
+            <Chart drill="/drill/unpaid-bills?x={x}" data={d.apAging} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Unpaid", kind: "bar" }]} />
           </Card>
           <Card title="Bills entered, paid vs still unpaid" desc="By bill date. Click a bar to see the bills behind it.">
             <Chart data={d.billsMonthly.map((r) => ({ ...r, paid_part: (r.billed as number) - (r.still_unpaid as number) }))} x="month" fmt="usd" stacked drill="/bills?month={x}" series={[{ key: "paid_part", label: "Paid" }, { key: "still_unpaid", label: "Unpaid", color: 3 }]} />
@@ -85,7 +85,7 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
         <div className="cards" style={{ marginTop: 8 }}>
           {cRcpt}
           <Card title="Receivables aging" desc="Open tenant balances by age.">
-            <Chart data={d.arAging} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Receivable", kind: "bar", color: 1 }]} />
+            <Chart drill="/drill/receivables?x={x}" data={d.arAging} x="bucket" xKind="text" fmt="usd" series={[{ key: "amount", label: "Receivable", kind: "bar", color: 1 }]} />
           </Card>
         </div>
       </>
@@ -95,7 +95,7 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
         <div className="tiles">{tDist}</div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="Owner distributions and contributions" desc="Capital accounts, by month.">
-            <Chart data={d.equity} x="month" fmt="usd" series={[{ key: "contributions", label: "Contributions", kind: "bar" }, { key: "distributions", label: "Distributions", kind: "bar", color: 1 }]} />
+            <Chart drill="/drill/owner-equity?x={x}" data={d.equity} x="month" fmt="usd" series={[{ key: "contributions", label: "Contributions", kind: "bar" }, { key: "distributions", label: "Distributions", kind: "bar", color: 1 }]} />
           </Card>
         </div>
       </>

@@ -34,7 +34,7 @@ export default async function LedgerPage({ tab, unit }: { tab: LedgerTab; unit: 
       <>
         <div className="cards">
           <Card title="Where each month's payments went" desc="Payments applied to older unpaid balances, to that month's own rent, or held as prepayment.">
-            <Chart data={d.rollup} x="month" fmt="usd" stacked series={[{ key: "paid_to_current", label: "To this month's rent" }, { key: "arrears_collected", label: "To older balances" }, { key: "prepaid_added", label: "Prepaid" }]} />
+            <Chart drill="/drill/ledger-payments?x={x}" data={d.rollup} x="month" fmt="usd" stacked series={[{ key: "paid_to_current", label: "To this month's rent" }, { key: "arrears_collected", label: "To older balances" }, { key: "prepaid_added", label: "Prepaid" }]} />
           </Card>
           <Card title="Scheduled rent vs paid by month-end vs paid to date" desc="Each month's scheduled rent, and how much of it is paid by month-end and by today.">
             <Chart data={d.rollup} x="month" fmt="usd" series={[{ key: "scheduled", label: "Scheduled", kind: "line" }, { key: "collected_by_month_end", label: "Paid by month-end", kind: "line", color: 1 }, { key: "collected_to_date", label: "Paid to date", kind: "line", color: 2 }]} />

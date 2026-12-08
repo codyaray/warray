@@ -124,10 +124,10 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
     budget: scope.isAll ? (
       <div className="cards">
         <Card title="Actual vs budget: operating income" desc="AppFolio's budget comparison, portfolio total.">
-          <Chart data={d.budget} x="month" fmt="usd" series={[{ key: "income_actual", label: "Actual", kind: "bar" }, { key: "income_budget", label: "Budget", kind: "line", color: 1 }]} />
+          <Chart drill="/pnl?period=m:{x}" data={d.budget} x="month" fmt="usd" series={[{ key: "income_actual", label: "Actual", kind: "bar" }, { key: "income_budget", label: "Budget", kind: "line", color: 1 }]} />
         </Card>
         <Card title="Actual vs budget: operating expense">
-          <Chart data={d.budget} x="month" fmt="usd" series={[{ key: "expense_actual", label: "Actual", kind: "bar" }, { key: "expense_budget", label: "Budget", kind: "line", color: 1 }]} />
+          <Chart drill="/pnl?period=m:{x}" data={d.budget} x="month" fmt="usd" series={[{ key: "expense_actual", label: "Actual", kind: "bar" }, { key: "expense_budget", label: "Budget", kind: "line", color: 1 }]} />
         </Card>
       </div>
     ) : (

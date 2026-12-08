@@ -39,7 +39,7 @@ export default async function CostDetail({ searchParams }: { searchParams: Promi
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
         <Card title="By month and how it was paid" desc="Escrow means the lender paid it from the escrow account.">
-          <Chart data={d.byMonth} x="month" fmt="usd" stacked series={[{ key: "operating_cash", label: "Operating cash" }, { key: "escrow", label: "Escrow", color: 1 }, { key: "mgmt_card", label: "Management card", color: 2 }, { key: "journal", label: "Journal entry", color: 3 }]} />
+          <Chart drill={`/costs/detail?${new URLSearchParams({ type, ...(sp.class ? { class: sp.class } : {}), ...(sp.job ? { job: sp.job } : {}), ...(sp.e ? { e: sp.e } : {}) }).toString()}&period=m:{x}`} data={d.byMonth} x="month" fmt="usd" stacked series={[{ key: "operating_cash", label: "Operating cash" }, { key: "escrow", label: "Escrow", color: 1 }, { key: "mgmt_card", label: "Management card", color: 2 }, { key: "journal", label: "Journal entry", color: 3 }]} />
         </Card>
         <Card title="By building" desc="Click a building to see just its cost lines in Profit & loss.">
           <DataTable rows={d.byBuilding} rowHref={(r) => `/pnl?e=p:${r.property_id}&period=${period.id}`} columns={[
