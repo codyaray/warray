@@ -24,6 +24,8 @@ export function DataGrid({ columns, rows, plain, itemLabel = "rows", searchLabel
   const pinned = rows.filter((r) => r.pinned);
   const table = useDataTable<GridRow, string>({
     rows: body,
+    // A plain table has no pager, so it must never page: rows past the first page would be unreachable.
+    paginate: plain ? false : "auto",
     search: !plain && body.length > SEARCH_FROM ? (r) => Object.values(r.cells).map((c) => c.t).join(" ") : undefined,
     getSortValue: (r, c) => r.cells[c]?.s,
   });
