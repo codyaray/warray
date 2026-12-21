@@ -27,15 +27,25 @@ async function store(db: pg.PoolClient, rows: Row[]) {
   if ((removed.rowCount ?? 0) + (saved.rowCount ?? 0) > 0) await db.query("select silver.refresh_accounts()");
 }
 
-/** The accounts shown in the table, as the admin left them. */
-export async function saveMapping(formData: FormData) {
-  const rows = [...new Set(formData.getAll("number").map(String))].map((number) => {
-    const role = formData.get(`role:${number}`);
-    const group = formData.get(`group:${number}`);
-    return { number, role: isAccountRole(role) ? role : null, expense_group: isExpenseGroup(group) ? group : null };
-  });
-  await write("org.manage", (db) => store(db, rows));
+export type SaveResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Change one account's role or expense group as soon as it is picked, leaving the other as it is. Returns the failure
+ * instead of throwing, so the select can put the old value back and say so.
+ */
+export async function saveAccount(number: string, field: "role" | "expense_group", value: string): Promise<SaveResult> {
+  const valid = field === "role" ? isAccountRole(value) : isExpenseGroup(value);
+  if (value !== "" && !valid) return { ok: false, error: "That is not a choice this account can have." };
+  try {
+    await write("org.manage", async (db) => {
+      const current = (await db.query<Row>("select account_number as number, role, expense_group from app.account_mapping where account_number = $1", [number])).rows[0];
+      await store(db, [{ number, role: current?.role ?? null, expense_group: current?.expense_group ?? null, [field]: value || null }]);
+    });
+  } catch {
+    return { ok: false, error: "Could not save. Check you may change account mapping, then try again." };
+  }
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** The suggestions the admin left ticked. Worked out again here: the form only says which accounts. */

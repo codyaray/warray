@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { acceptSuggestions, saveMapping } from "@/app/settings/accounts/actions";
+import { acceptSuggestions, saveAccount } from "@/app/settings/accounts/actions";
 
 const state = vi.hoisted(() => ({
-  chart: [] as unknown[], changed: 1, calls: [] as { sql: string; params?: unknown[] }[], permissions: [] as string[], deny: false,
+  chart: [] as unknown[], changed: 1, calls: [] as { sql: string; params?: unknown[] }[], permissions: [] as string[], deny: false, current: null as unknown,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/db-write", () => ({
@@ -12,6 +12,7 @@ vi.mock("@/lib/db-write", () => ({
     return fn({
       query: async (sql: string, params?: unknown[]) => {
         state.calls.push({ sql, params });
+        if (sql.includes("from app.account_mapping where")) return { rows: state.current ? [state.current] : [], rowCount: 0 };
         return { rows: state.chart, rowCount: state.changed };
       },
     });
@@ -26,33 +27,42 @@ const form = (entries: [string, string][]) => {
 const sent = (start: string) => JSON.parse(String(state.calls.find((c) => c.sql.trim().startsWith(start))!.params![0]));
 const rebuilt = () => state.calls.some((c) => c.sql.includes("silver.refresh_accounts()"));
 
-beforeEach(() => Object.assign(state, { chart: [], changed: 1, calls: [], permissions: [], deny: false }));
+beforeEach(() => Object.assign(state, { chart: [], changed: 1, calls: [], permissions: [], deny: false, current: null }));
 
-describe("saveMapping", () => {
-  it("stores what was chosen, drops anything unknown, and rebuilds", async () => {
-    await saveMapping(form([
-      ["number", "100"], ["role:100", "operating_cash"],
-      ["number", "200"], ["role:200", ""], ["group:200", "utilities"],
-      ["number", "300"], ["role:300", "owner_of_everything"], ["group:300", "nonsense"],
-    ]));
+describe("saveAccount", () => {
+  it("stores the one choice, keeps the account's other one, and rebuilds", async () => {
+    state.current = { number: "200", role: null, expense_group: "utilities" };
+    expect(await saveAccount("200", "role", "escrow")).toEqual({ ok: true });
     expect(state.permissions).toEqual(["org.manage"]);
-    expect(sent("insert")).toEqual([
-      { number: "100", role: "operating_cash", expense_group: null },
-      { number: "200", role: null, expense_group: "utilities" },
-      { number: "300", role: null, expense_group: null },
-    ]);
+    expect(sent("insert")).toEqual([{ number: "200", role: "escrow", expense_group: "utilities" }]);
     expect(rebuilt()).toBe(true);
+  });
+
+  it("clears a choice, and starts from nothing for an account with no mapping yet", async () => {
+    expect(await saveAccount("300", "expense_group", "utilities")).toEqual({ ok: true });
+    expect(sent("insert")).toEqual([{ number: "300", role: null, expense_group: "utilities" }]);
+    state.current = { number: "300", role: null, expense_group: "utilities" };
+    state.calls = [];
+    await saveAccount("300", "expense_group", "");
+    expect(sent("delete")).toEqual([{ number: "300", role: null, expense_group: null }]);
+  });
+
+  it("refuses a value that is not a choice, without touching the database", async () => {
+    const result = await saveAccount("100", "role", "owner_of_everything");
+    expect(result.ok).toBe(false);
+    expect(state.calls).toEqual([]);
   });
 
   it("does not rebuild when nothing changed", async () => {
     state.changed = 0;
-    await saveMapping(form([["number", "100"], ["role:100", "escrow"]]));
+    await saveAccount("100", "role", "escrow");
     expect(rebuilt()).toBe(false);
   });
 
-  it("changes nothing for someone without the permission", async () => {
+  it("reports a refusal for someone without the permission and changes nothing", async () => {
     state.deny = true;
-    await expect(saveMapping(form([["number", "100"]]))).rejects.toThrow("no access");
+    const result = await saveAccount("100", "role", "escrow");
+    expect(result.ok).toBe(false);
     expect(state.calls).toEqual([]);
   });
 });
