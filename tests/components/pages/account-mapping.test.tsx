@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/session", () => ({
   },
 }));
 vi.mock("@/components/MissingAccounts", () => ({ MissingAccounts: () => null }));
-vi.mock("@/app/settings/accounts/actions", () => ({ saveMapping: vi.fn(), acceptSuggestions: vi.fn() }));
+vi.mock("@/app/settings/accounts/actions", () => ({ saveAccount: vi.fn(), acceptSuggestions: vi.fn() }));
 vi.mock("@/lib/metrics/accounts", () => ({ chartOfAccounts: async () => state.chart }));
 
 const account = (number: string | null, name: string, appfolio_type: string, role: string | null = null, expense_group: string | null = null) =>

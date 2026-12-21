@@ -4,7 +4,8 @@ import { Breadcrumb, Callout, Card, DataTable } from "@/components/ui";
 import { ACCOUNT_ROLES, GROUP_LABELS, suggest, suggestionsFor, type AccountRole, type ChartAccount } from "@/lib/accounts";
 import { requirePermission } from "@/lib/auth/session";
 import { chartOfAccounts } from "@/lib/metrics/accounts";
-import { acceptSuggestions, saveMapping } from "./actions";
+import { acceptSuggestions } from "./actions";
+import { MappingSelect } from "./MappingSelect";
 
 export const dynamic = "force-dynamic";
 
@@ -54,47 +55,31 @@ export default async function AccountMappingPage({ searchParams }: { searchParam
             </form>
           </Card>
         )}
-        <Card title="Accounts" desc="One role per account; several accounts can share a role. An expense account with no group counts as Other operating. Save before switching views.">
+        <Card title="Accounts" desc="One role per account; several accounts can share a role. An expense account with no group counts as Other operating. Each change saves as you make it.">
           <nav aria-label="Which accounts" style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
             {views.map((v) => v.id === show
               ? <b key={v.id} aria-current="page">{v.label}</b>
               : <Link key={v.id} href={`/settings/accounts?show=${encodeURIComponent(v.id)}`} className="card-link">{v.label}</Link>)}
           </nav>
-          <form action={saveMapping} key={show}>
-            <DataTable plain rows={shown} columns={[
-              { key: "number", label: "Number" },
-              { key: "name", label: "Account" },
-              { key: "appfolio_type", label: "AppFolio type" },
-              {
-                key: "role", label: "Role", render: (r) => {
-                  const a = account(r);
-                  if (!a.number) return "No account number";
-                  return (
-                    <>
-                      <input type="hidden" name="number" value={a.number} />
-                      <select key={a.role ?? ""} name={`role:${a.number}`} defaultValue={a.role ?? ""} aria-label={`Role of ${label(a)}`}>
-                        <option value="">None</option>
-                        {Object.entries(ACCOUNT_ROLES).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-                      </select>
-                    </>
-                  );
-                },
+          <DataTable rows={shown} itemLabel="accounts" columns={[
+            { key: "number", label: "Number" },
+            { key: "name", label: "Account" },
+            { key: "appfolio_type", label: "AppFolio type" },
+            {
+              key: "role", label: "Role", render: (r) => {
+                const a = account(r);
+                if (!a.number) return "No account number";
+                return <MappingSelect number={a.number} field="role" value={a.role ?? ""} options={ACCOUNT_ROLES} emptyLabel="None" label={`Role of ${label(a)}`} />;
               },
-              {
-                key: "expense_group", label: "Expense group", render: (r) => {
-                  const a = account(r);
-                  if (!a.number || a.appfolio_type !== "Expense") return "";
-                  return (
-                    <select key={a.expense_group ?? ""} name={`group:${a.number}`} defaultValue={a.expense_group ?? ""} aria-label={`Expense group of ${label(a)}`}>
-                      <option value="">Not set</option>
-                      {Object.entries(GROUP_LABELS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-                    </select>
-                  );
-                },
+            },
+            {
+              key: "expense_group", label: "Expense group", render: (r) => {
+                const a = account(r);
+                if (!a.number || a.appfolio_type !== "Expense") return "";
+                return <MappingSelect number={a.number} field="expense_group" value={a.expense_group ?? ""} options={GROUP_LABELS} emptyLabel="Not set" label={`Expense group of ${label(a)}`} />;
               },
-            ]} />
-            {shown.length > 0 && <button type="submit" className="btn">Save these accounts</button>}
-          </form>
+            },
+          ]} />
         </Card>
       </div>
     </>
