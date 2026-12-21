@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { MissingAccounts } from "@/components/MissingAccounts";
 import { can } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/auth/session";
@@ -114,7 +115,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
               { key: "open_wo", label: "Open WOs", numeric: true }, { key: "leases_90", label: "Leases ending 90d", numeric: true }]} />
           </Card>
         </div>
-        <Callout><b>Not available yet.</b> Renewal rate and rent increases need lease-renewal history; AppFolio&apos;s lease reports give only the current lease.</Callout>
+        <Callout><b>Renewal rate is not available yet.</b> It needs offers sent and tenants who left instead of renewing, which AppFolio&apos;s lease reports do not give. Renewals and their rent increases are on the <Link href="/dashboard/leasing-agent/moves">Leasing agent, Moves &amp; expirations</Link> tab.</Callout>
       </>
     ),
   } satisfies Record<PmTab, React.ReactNode>;

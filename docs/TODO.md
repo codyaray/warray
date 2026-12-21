@@ -25,8 +25,13 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Returns: depreciation is straight-line on the purchase price (no later capital additions, cost segregation or bonus depreciation) unless the annual figure is entered; after-sale returns (selling costs, recapture, IRR) are not computed.
 - Returns: equity is today's even when Cash flow shows a past period; keeping a history of values and balances would allow return on average equity and measured appreciation.
 - One loan shows interest but no principal in the last 12 months; confirm whether it is interest-only or booked wholly as interest.
+- Renewals: old rent is read from the rent-income accounts of the tenant ledger by unit address and the tenant's series (no occupancy id in that report). Compare a few renewals and re-lets with AppFolio's rent roll and lease history, and remove this once confirmed. Renewals where the ledger has no charge the month before, or a tenant who moved in that month, show no old rent.
+- Renewals: a renewal signed for a future date shows no new rent or uplift (the rent roll still holds the old rent). The new rent would come from the lease itself, which no report read so far gives.
+- Renewals: the renewal rate (renewed ÷ leases that came due) needs tenants who left instead of renewing at lease end; add it once move-outs are tied to lease ends. `renewalRate` benchmark is shown on the tile for reference only.
 
 ## UI
+- Renewal plan (deferred by the owner): per lease, a status (not started, offer planned, sent, signed, declined), a planned send date and a note, so the tab can say how many renewal offers still have to go out and when ("send after the holidays" means a January date). Needs an org-scoped `app.renewal_plans` table created empty (RLS and a tenancy test like the other `app.*` tables), a server action to edit it from the Moves & expirations tab, and a column and filter on the upcoming-expirations table. AppFolio does not report offers sent, so the plan would be the only record.
+- Asset Manager overview: a tile with the annual value added by recent renewals, linking to the Moves & expirations tab, with the `renewalIncrease` benchmark note. Skipped for now; the figure is `renewalTotals` in `src/lib/renewals.ts`, fed by `gold.lease_renewals`.
 - Line and area charts do not drill down (bars do, as do the P&L and NOI lines that already linked). Each needs a detail source in `src/lib/metrics/drill.ts`.
 - Clicking one segment of a stacked bar opens the whole bar; passing the series would let the detail page filter or sort by it.
 - The Portfolio schedule links to `/portfolio/sreo.csv`, which has no route; build it or remove the link.
