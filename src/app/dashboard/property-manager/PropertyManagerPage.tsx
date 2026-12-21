@@ -8,31 +8,39 @@ import { BENCH } from "@/lib/benchmarks";
 import { fmt, pct } from "@/lib/format";
 import { watchList } from "@/lib/metrics/anomalies";
 import { propertyData } from "@/lib/metrics/property";
+import { parsePeriod } from "@/lib/period";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 import { PM_BASE, PM_TABS, type PmTab } from "./tabs";
 
 export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
   const money = can((await requireSession()).roles, "financials.read");
   const scope = await getScope();
-  const [d, watch] = await Promise.all([propertyData(scope.ids), money ? watchList(scope.ids) : null]);
+  const [d, watch, period] = await Promise.all([propertyData(scope.ids), money ? watchList(scope.ids) : null, getPeriod()]);
+  const [fromM, toM] = [period.from.slice(0, 7), period.to.slice(0, 7)];
+  const inP = <R extends { month?: unknown }>(rows: R[]) => rows.filter((r) => (r.month as string) >= fromM && (r.month as string) < toM);
+  const per = period.id === "t12" ? "T12" : period.id === "t3" ? "T3" : period.label;
+  // Unit counts and statuses are as of today. When the period ends earlier, occupancy is read from the month-end history instead.
+  const endsNow = period.to === parsePeriod().to;
   const t = d.tiles;
-  const occ = pct(t.occupied, t.units);
+  const occEnd = inP(d.occupancy).slice(-1)[0];
+  const occ = endsNow || !occEnd ? pct(t.occupied, t.units) : (occEnd.physical as number);
   const occStatus: Status | undefined = occ === null ? undefined : occ >= 95 ? "good" : occ >= 90 ? "warning" : "serious";
-  const lastC = d.collection[d.collection.length - 1];
-  const c3 = d.collection.slice(-3);
-  const inMonth3 = pct(c3.reduce((s, r) => s + (r.collected_in_month as number), 0), c3.reduce((s, r) => s + (r.scheduled as number), 0));
+  const cP = inP(d.collection);
+  const lastC = cP[cP.length - 1];
+  const collP = pct(cP.reduce((s, r) => s + (r.collected_in_month as number), 0), cP.reduce((s, r) => s + (r.scheduled as number), 0));
   const delqPct = lastC ? pct(lastC.arrears_current as number, lastC.scheduled as number) : null;
-  const turnsLast = d.turns.slice(-6);
+  const turnsLast = inP(d.turns);
   const turnDays = turnsLast.length ? turnsLast.reduce((s, r) => s + (r.avg_days as number), 0) / turnsLast.length : null;
-  const res = d.woMonthly.slice(-4, -1).map((r) => r.resident_days_to_complete as number | null).filter((v): v is number => v !== null);
+  const res = inP(d.woMonthly).map((r) => r.resident_days_to_complete as number | null).filter((v): v is number => v !== null);
   const resDays = res.length ? res.reduce((a, b) => a + b, 0) / res.length : null;
 
-  const tOcc = <Tile href={`${PM_BASE}/leases`} label="Physical occupancy" value={fmt(occ, "pct")} status={occStatus} note={`${t.occupied} of ${t.units} units · ${t.vacant} vacant · ${t.notice} on notice`} bench="physicalOccupancy" />;
-  const tColl = <Tile href="/ledger" label="Rent collected ÷ gross scheduled rent" value={lastC ? fmt(lastC.pct_in_month as number | null, "pct") : "n/a"} note={`${lastC?.month}: ${fmt(lastC?.collected_in_month as number | null, "usd")} of ${fmt(lastC?.scheduled as number | null, "usd")} · last 3 mo ${fmt(inMonth3, "pct")}`} />;
-  const tUnpaid = <Tile href={`${PM_BASE}/rent`} label="Unpaid rent at last month-end" value={fmt(lastC?.arrears_current as number | null, "usd")} status={delqPct === null ? undefined : delqPct < 3 ? "good" : delqPct < 8 ? "warning" : "serious"} note={`${fmt(delqPct, "pct")} of ${lastC?.month} scheduled rent. Today ${fmt(t.past_due, "usd")} across ${t.past_due_units} units, including this month's rent`} />;
+  const tOcc = <Tile href={`${PM_BASE}/leases`} label={endsNow || !occEnd ? "Physical occupancy" : "Physical occupancy at period end"} value={fmt(occ, "pct")} status={occStatus} note={endsNow || !occEnd ? `${t.occupied} of ${t.units} units · ${t.vacant} vacant · ${t.notice} on notice` : `${occEnd.occupied} of ${occEnd.units} units at the end of ${occEnd.month}`} bench="physicalOccupancy" />;
+  const tColl = <Tile href="/ledger" label="Rent collected ÷ gross scheduled rent" value={cP.length ? fmt(collP, "pct") : "n/a"} note={`${per}: ${fmt(cP.reduce((s, r) => s + (r.collected_in_month as number), 0), "usd")} of ${fmt(cP.reduce((s, r) => s + (r.scheduled as number), 0), "usd")}`} />;
+  const tUnpaid = <Tile href={`${PM_BASE}/rent`} label="Unpaid rent at period end" value={fmt(lastC?.arrears_current as number | null, "usd")} status={delqPct === null ? undefined : delqPct < 3 ? "good" : delqPct < 8 ? "warning" : "serious"} note={`${fmt(delqPct, "pct")} of ${lastC?.month} scheduled rent. Today ${fmt(t.past_due, "usd")} across ${t.past_due_units} units, including this month's rent`} />;
   const tLeases = <Tile href={`${PM_BASE}/leases`} label="Leases ending in 60 days" value={fmt(t.leases_60, "num")} note={`${t.mtm} occupied units are past lease end (month-to-month)`} bench="renewalRate" />;
   const tWo = <Tile href="/insights/maintenance" label="Open work orders" value={fmt(t.open_wo, "num")} note={`Avg age ${fmt(t.avg_age, "days")} · ${t.urgent_open} urgent`} />;
-  const tTurn = <Tile href={`${PM_BASE}/maintenance`} label="Unit turn time" value={turnDays === null ? "n/a" : fmt(turnDays, "days")} note="Avg of turns finished in the last 6 months; AppFolio target ~10 d" bench="daysVacant" />;
+  const tTurn = <Tile href={`${PM_BASE}/maintenance`} label={`Unit turn time, ${per}`} value={turnDays === null ? "n/a" : fmt(turnDays, "days")} note="Avg of turns finished in the period; AppFolio target ~10 d" bench="daysVacant" />;
 
   const cOcc = (
     <Card href={`${PM_BASE}/leases`} hrefLabel="Properties" title="Physical occupancy" desc="Month-end share of units with an active tenancy, rebuilt from move-in and move-out dates." bench="physicalOccupancy">
@@ -80,7 +88,7 @@ export default async function PropertyManagerPage({ tab }: { tab: PmTab }) {
       <>
         <div className="tiles">
           {tWo}
-          <Tile href="/insights/maintenance" label="Resident requests: days to complete" value={resDays === null ? "n/a" : fmt(resDays, "days")} note="Avg of last 3 closed months" bench="workOrderDays" />
+          <Tile href="/insights/maintenance" label="Resident requests: days to complete" value={resDays === null ? "n/a" : fmt(resDays, "days")} note={`Avg over ${per}`} bench="workOrderDays" />
           {tTurn}
         </div>
         <div className="cards" style={{ marginTop: 8 }}>

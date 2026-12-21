@@ -5,8 +5,9 @@ import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { BENCH } from "@/lib/benchmarks";
 import { fmt } from "@/lib/format";
-import { ahsapScreen, entityRollups, portfolioData, refiScreen } from "@/lib/metrics/portfolio";
+import { ahsapScreen, asPeriod, entityRollups, portfolioData, refiScreen } from "@/lib/metrics/portfolio";
 import { actualLadder, position, runRateLadder } from "@/lib/returns";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
 export const PORTFOLIO_BASE = "/portfolio";
@@ -27,9 +28,14 @@ const entities0 = (props: { entity: string | null; name: string }[]) => [...new 
 export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
   const scope = await getScope();
   // Every property is loaded so a loan shared with buildings outside the scope can still be split.
-  const { props: all, settings } = await portfolioData(null);
+  const period = await getPeriod();
+  const { props: all, settings } = await portfolioData(null, period);
+  const per = period.id === "t12" ? "last 12 months" : period.id === "t3" ? "last 3 months" : period.label;
+  const yr = period.months === 12 ? "" : ", annualised";
+  // Yearly cash figures come from the chosen period; values, loans and equity are as of today.
+  const allP = asPeriod(all);
   const props = scope.ids === null ? all : all.filter((p) => scope.ids!.includes(p.property_id));
-  const pos = position(all, scope.ids, settings);
+  const pos = position(allP, scope.ids, settings);
   const actual = actualLadder(pos), run = runRateLadder(pos);
   const returnRows = actual.map((s, i) => ({ key: s.key, label: s.label, amount: s.amount, onEquity: s.onEquity, onInvested: s.onInvested, runAmount: run[i].amount, runOnEquity: run[i].onEquity }));
   const missingReturnInputs = [
@@ -38,7 +44,7 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
   ].filter(Boolean);
   const returnsByEntity = entities0(props).map((e) => {
     const ids = props.filter((p) => (p.entity ?? p.name) === e).map((p) => p.property_id);
-    const x = position(all, ids, settings);
+    const x = position(allP, ids, settings);
     const [cash, paydown, appreciation, tax] = actualLadder(x);
     return {
       entity: e, value: x.value, debt: x.debt, equity: x.equity, invested: x.invested, coc: cash.onInvested, yield: cash.onEquity, paydown: paydown.onEquity, appreciation: appreciation.onEquity, tax: tax.onEquity,
@@ -65,7 +71,7 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
           <Tile href="/dashboard/property-manager/leases" label="Properties" value={fmt(props.length, "num")} note={`${fmt(sum((p) => p.units), "num")} units · ${fmt(sum((p) => p.occupied), "num")} occupied`} />
           <Tile label="Estimated value" value={usd(valueMid)} note={`Range ${usd(valueLow)} to ${usd(valueHigh)}`} href="/portfolio/returns" />
           <Tile label="Mortgage debt" value={debtKnown ? usd(debt) : "Not entered"} note={debtKnown ? `LTV ${pctf(valueMid ? (100 * debt) / valueMid : null)}${impliedDebt ? " · estimated from interest paid" : ""}` : "Enter loan balances to complete this schedule"} href="/inputs" />
-          <Tile href="/cash-flow" label="Annual debt service" value={usd(sum((p) => p.debt_service))} note="Interest + principal, last 12 months" />
+          <Tile href="/cash-flow" label="Annual debt service" value={usd(sum((p) => p.interest_p + p.principal_p))} note={`Interest + principal, ${per}${yr}`} />
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           <Card title="By owner entity (where the loans sit)" desc="One loan can cover several buildings, so debt, coverage and loan-to-value are measured per entity. Balances marked 'implied' are interest paid over the last 12 months ÷ the loan rate; replace them on the Inputs page.">
@@ -103,23 +109,23 @@ export default async function PortfolioPage({ tab }: { tab: PortfolioTab }) {
           <Tile href="/portfolio" label="Estimated value" value={usd(valueMid)} note={`${usd(valueLow)} to ${usd(valueHigh)}`} bench="capRate" />
           <Tile href="/portfolio/returns" label="Estimated equity" value={usd(pos.equity)} note={pos.problem ?? (impliedDebt ? "Value less debt estimated from interest paid" : "Value less loan balances")} />
           <Tile href="/inputs" label="Cash invested" value={usd(pos.invested)} note={`Ledger contributions unless entered. Distributions to date ${usd(pos.distributionsToDate)}`} />
-          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash-on-cash, last 12 months" value={pctf(actual[0].onInvested)} note="Cash flow after debt service ÷ cash invested" />
-          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash yield on equity, last 12 months" value={pctf(actual[0].onEquity)} note="Cash flow after debt service ÷ estimated equity today" />
+          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Cash-on-cash, ${per}${yr}`} value={pctf(actual[0].onInvested)} note="Cash flow after debt service ÷ cash invested" />
+          <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Cash yield on equity, ${per}${yr}`} value={pctf(actual[0].onEquity)} note="Cash flow after debt service ÷ estimated equity today" />
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
-          <Card title="Total return on equity" desc={`One year of return, adding one source on each row. Run-rate uses stabilised NOI with the last 12 months of debt payments. Appreciation is an assumption (${settings.appreciation_rate === null ? "not entered" : `${settings.appreciation_rate}% of value a year`}). Depreciation counts as the income tax it saves (${settings.tax_rate === null ? "no tax rate entered" : `${settings.tax_rate}% rate`}), not as the whole deduction.`}>
+          <Card title="Total return on equity" desc={`One year of return, adding one source on each row. Run-rate uses stabilised NOI with the same period's debt payments. Appreciation is an assumption (${settings.appreciation_rate === null ? "not entered" : `${settings.appreciation_rate}% of value a year`}). Depreciation counts as the income tax it saves (${settings.tax_rate === null ? "no tax rate entered" : `${settings.tax_rate}% rate`}), not as the whole deduction.`}>
             <div className="wide">
               <DataTable plain rows={returnRows} rowId={(r) => `return-${r.key}`} columns={[
-                { key: "label", label: "Return counts" }, { key: "amount", label: "Last 12 months", numeric: true, format: usd }, { key: "onEquity", label: "On equity today", numeric: true, format: pctf },
+                { key: "label", label: "Return counts" }, { key: "amount", label: `${per[0].toUpperCase()}${per.slice(1)}${yr}`, numeric: true, format: usd }, { key: "onEquity", label: "On equity today", numeric: true, format: pctf },
                 { key: "onInvested", label: "On cash invested", numeric: true, format: pctf }, { key: "runAmount", label: "Run-rate / yr", numeric: true, format: usd }, { key: "runOnEquity", label: "Run-rate on equity", numeric: true, format: pctf }]} />
             </div>
             {pos.problem && <p className="desc">{pos.problem}</p>}
             {missingReturnInputs.length > 0 && <p className="desc">Blank rows need {missingReturnInputs.join(" and ")} on the <Link href="/inputs">Inputs</Link> page.</p>}
-            {pos.principal === 0 && pos.interest > 0 && <p className="desc">No loan principal is posted in the last 12 months, so paydown adds nothing. Check whether the loan is interest-only or the whole payment is booked as interest.</p>}
+            {pos.principal === 0 && pos.interest > 0 && <p className="desc">No loan principal is posted in this period, so paydown adds nothing. Check whether the loan is interest-only or the whole payment is booked as interest.</p>}
           </Card>
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
-          <Card title="Returns by owner entity, last 12 months" desc="Each percentage after cash yield adds one more source, as in the table above, over estimated equity today. Equity multiple = (distributions to date + estimated equity) ÷ cash invested. Debt is per entity because loans are shared.">
+          <Card title={`Returns by owner entity, ${per}${yr}`} desc="Each percentage after cash yield adds one more source, as in the table above, over estimated equity today. Equity multiple = (distributions to date + estimated equity) ÷ cash invested. Debt is per entity because loans are shared.">
             <div className="wide">
               <DataTable rows={returnsByEntity} rowHref={() => "/inputs"} columns={[
                 { key: "entity", label: "Entity" }, { key: "value", label: "Est. value", numeric: true, format: usd }, { key: "debt", label: "Debt", numeric: true, format: usd }, { key: "equity", label: "Est. equity", numeric: true, format: usd },

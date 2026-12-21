@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import LeasingAgentPage from "@/app/dashboard/leasing-agent/LeasingAgentPage";
 import { isoDay } from "@/lib/format";
+import { parsePeriod } from "@/lib/period";
 
 const rows = vi.hoisted(() => ({ funnel: [] as Record<string, unknown>[], tab: "funnel" }));
 const sq = vi.hoisted(() => vi.fn(async (sql: string): Promise<Record<string, unknown>[]> => {
@@ -11,6 +12,9 @@ const sq = vi.hoisted(() => vi.fn(async (sql: string): Promise<Record<string, un
   if (sql.includes("leads_since_first_app")) return [{ vacant: 1, leads_total: 10, leads_since_first_app: 4, apps_total: 1, first_lead: null, avg_days_conv: null, avg_vacant_days: null, avg_ask_vs_market: null }];
   return [];
 }));
+const query = vi.hoisted(() => vi.fn(async (sql: string): Promise<Record<string, unknown>[]> => (sql.includes("apps_approved") ? [{ leads: 4, apps: 1, apps_approved: 0, avg_days_conv: null }] : [])));
+vi.mock("@/lib/db", () => ({ query }));
+vi.mock("@/lib/period-server", () => ({ getPeriod: async () => parsePeriod("t3", new Date("2000-06-15T00:00:00Z")) }));
 vi.mock("@/lib/scope", () => ({ getScope: async () => ({ label: "Example group", ids: null, isAll: true }), inScope: () => "true", sq }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => `/dashboard/leasing-agent/${rows.tab}`, useSearchParams: () => new URLSearchParams() }));
 
@@ -38,6 +42,13 @@ describe("leasing funnel tab", () => {
     render(await LeasingAgentPage({ tab: "funnel" }));
     expect(screen.getByText("None recorded")).toBeInTheDocument();
     expect(screen.queryByText("Check showing statuses.")).not.toBeInTheDocument();
+  });
+
+  it("counts leads and applications over the chosen period", async () => {
+    rows.tab = "pipeline";
+    render(await LeasingAgentPage({ tab: "pipeline" }));
+    expect(screen.getByText("Leads, T3")).toBeInTheDocument();
+    expect(screen.getByText("Applications → approved, T3")).toBeInTheDocument();
   });
 
   it("rates applications against only the leads of the same days", async () => {

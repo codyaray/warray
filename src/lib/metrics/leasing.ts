@@ -1,4 +1,6 @@
 import type { FunnelUnit } from "@/lib/leasing-funnel";
+import { query } from "@/lib/db";
+import type { Period } from "@/lib/period";
 import { inScope, sq } from "@/lib/scope";
 import type { Monthly } from "./accountant";
 
@@ -15,8 +17,9 @@ export const leasingFunnel = (ids: number[] | null) =>
             order by a.received_on desc limit 1) as open_status
     from gold.leasing_funnel f where ${inScope('f.property_id')} order by f.days_vacant desc nulls last, f.property_name, f.unit_name`, ids);
 
-export async function leasingData(ids: number[] | null) {
-  const [tiles, vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications] = await Promise.all([
+export async function leasingData(ids: number[] | null, period: Period) {
+  const range = [ids, period.from, period.to];
+  const [tiles, inPeriod, vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications] = await Promise.all([
     sq<{
       units: number; vacant: number; notice: number; ready_vacant: number;
       leads_30d: number; leads_total: number; first_lead: string | null; apps_total: number; apps_approved: number;
@@ -35,6 +38,12 @@ export async function leasingData(ids: number[] | null) {
         (select round(avg(days_to_conversion), 1) from silver.applications where days_to_conversion is not null and ${inScope('property_id')}) avg_days_conv,
         (select round(avg(current_date - last_move_out), 0) from silver.units where rent_roll_status ~ '^Vacant' and last_move_out is not null and ${inScope('property_id')}) avg_vacant_days,
         (select round(100 * avg(advertised_rent / nullif(market_rent, 0) - 1), 1) from silver.units where rent_roll_status ~ '^Vacant' and ${inScope('property_id')}) avg_ask_vs_market`, ids),
+    // What happened in the chosen period (whole closed months).
+    query<{ leads: number; apps: number; apps_approved: number; avg_days_conv: number | null }>(`
+      select (select count(*)::int from silver.leads where received_on >= $2::date and received_on < $3::date and ${inScope('property_id')}) leads,
+        (select count(*)::int from silver.applications where received_on >= $2::date and received_on < $3::date and ${inScope('property_id')}) apps,
+        (select count(*)::int from silver.applications where received_on >= $2::date and received_on < $3::date and (status = 'Converted' or application_status = 'Approved') and ${inScope('property_id')}) apps_approved,
+        (select round(avg(days_to_conversion), 1) from silver.applications where received_on >= $2::date and received_on < $3::date and days_to_conversion is not null and ${inScope('property_id')}) avg_days_conv`, range),
     sq<{ property_name: string; unit_name: string; bedrooms: number | null; rent_roll_status: string; advertised_rent: number; market_rent: number; days_vacant: number | null; rent_ready: boolean }>(`
       select property_name, unit_name, bedrooms, rent_roll_status, advertised_rent, market_rent,
              case when rent_roll_status ~ '^Vacant' then current_date - last_move_out end as days_vacant, rent_ready
@@ -52,8 +61,8 @@ export async function leasingData(ids: number[] | null) {
         count(*) filter (where source ~* 'apartments')::int apartments_com,
         count(*) filter (where source !~* 'showmojo|zillow|apartments')::int other
       from silver.leads where received_on >= date_trunc('week', current_date)::date - 7 * 25 and ${inScope('property_id')} group by 1 order by 1`, ids),
-    sq<{ source: string; leads: number }>(`select source, count(*)::int leads from silver.leads where received_on >= current_date - 365 and ${inScope('property_id')} group by 1 order by 2 desc`, ids),
-    sq<{ status: string; apps: number }>(`select status, count(*)::int apps from silver.applications where ${inScope('property_id')} group by 1 order by 2 desc`, ids),
+    query<{ source: string; leads: number }>(`select source, count(*)::int leads from silver.leads where received_on >= $2::date and received_on < $3::date and ${inScope('property_id')} group by 1 order by 2 desc`, range),
+    query<{ status: string; apps: number }>(`select status, count(*)::int apps from silver.applications where received_on >= $2::date and received_on < $3::date and ${inScope('property_id')} group by 1 order by 2 desc`, range),
     sq<Monthly>(`
       select to_char(date_trunc('month', lease_to),'YYYY-MM') as month, count(*)::int expiring, round(sum(rent))::int rent_at_risk
       from silver.units where lease_to >= date_trunc('month', current_date) and lease_to < date_trunc('month', current_date) + interval '12 months' and ${inScope('property_id')}
@@ -66,5 +75,5 @@ export async function leasingData(ids: number[] | null) {
       from silver.applications a left join silver.units u on u.org_id = a.org_id and u.unit_id = a.unit_id
       where ${inScope('a.property_id')} order by a.received_on desc`, ids),
   ]);
-  return { tiles: tiles[0], vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications };
+  return { tiles: tiles[0], inPeriod: inPeriod[0], vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications };
 }

@@ -4,13 +4,21 @@ import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { accountantData } from "@/lib/metrics/accountant";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 import { ACCT_BASE, ACCT_TABS, type AcctTab } from "./tabs";
 
 export default async function AccountantPage({ tab }: { tab: AcctTab }) {
   const scope = await getScope();
-  const d = await accountantData(scope.ids);
-  const last = (rows: { [k: string]: string | number | null }[], key: string) => (rows.length ? (rows[rows.length - 1][key] as number | null) : null);
+  const [d, period] = await Promise.all([accountantData(scope.ids), getPeriod()]);
+  const [fromM, toM] = [period.from.slice(0, 7), period.to.slice(0, 7)];
+  const per = period.id === "t12" ? "last 12 mo" : period.id === "t3" ? "last 3 mo" : period.label;
+  const asOf = period.id === "t12" ? "" : `, end of ${period.label.split(" – ").pop()}`;
+  // Month-end balances are read at the end of the chosen period; the series is monthly, so the last month before the period's end.
+  const last = (rows: { [k: string]: string | number | null }[], key: string) => {
+    const r = rows.filter((x) => (x.month as string) < toM);
+    return r.length ? (r[r.length - 1][key] as number | null) : null;
+  };
   const bal = d.integrity.debit - d.integrity.credit;
   const cashNow = last(d.cash, "operating");
   const depLiab = last(d.deposits, "held_liability");
@@ -19,16 +27,16 @@ export default async function AccountantPage({ tab }: { tab: AcctTab }) {
   const apTotal = d.apAging.reduce((s, r) => s + r.amount, 0);
   const apLate = d.apAging.filter((r) => /late/.test(r.bucket)).reduce((s, r) => s + r.amount, 0);
   const arTotal = d.arAging.reduce((s, r) => s + r.amount, 0);
-  const t12 = (key: string) => d.equity.slice(-12).reduce((s, r) => s + ((r[key] as number) ?? 0), 0);
+  const t12 = (key: string) => d.equity.filter((r) => (r.month as string) >= fromM && (r.month as string) < toM).reduce((s, r) => s + ((r[key] as number) ?? 0), 0);
 
   const tBal = <Tile href="/ledger" label="Ledger balanced (debits − credits)" value={fmt(bal, "usd")} status={Math.abs(bal) >= 0.01 ? "critical" : d.integrity.unbalanced_txns === 0 ? "good" : "warning"}
     note={`${fmt(d.integrity.lines, "num")} lines, ${fmt(d.integrity.txns, "num")} transactions. ${d.integrity.unbalanced_txns} do not net to zero inside this selection, likely because they are split with properties outside it`} />;
-  const tCash = <Tile href="/cash" label="Operating cash (GL)" value={fmt(cashNow, "usd")} note="Ledger balance, not a bank statement" />;
+  const tCash = <Tile href="/cash" label="Operating cash (GL)" value={fmt(cashNow, "usd")} note={`Ledger balance, not a bank statement${asOf}`} />;
   const tDep = <Tile href="/cash" label="Deposit cash − deposits held" value={fmt(depGap, "usd")} status={depGap === null ? undefined : Math.abs(depGap) < 1 ? "good" : depGap < 0 ? "serious" : "warning"}
     note={`Cash ${fmt(depCash, "usd")} vs liability ${fmt(depLiab, "usd")}. Should be zero or positive`} />;
   const tAp = <Tile href="/dashboard/accountant/payables" label="Unpaid bills" value={fmt(apTotal, "usd")} note={`${fmt(apLate, "usd")} past due`} status={apLate > 0 ? "warning" : "good"} />;
   const tAr = <Tile href="/ledger" label="Tenant receivables (aged)" value={fmt(arTotal, "usd")} note="Open balances, AppFolio aging snapshot" />;
-  const tDist = <Tile href="/cash-flow" label="Owner distributions, last 12 mo" value={fmt(t12("distributions"), "usd")} note={`Contributions ${fmt(t12("contributions"), "usd")}`} />;
+  const tDist = <Tile href="/cash-flow" label={`Owner distributions, ${per}`} value={fmt(t12("distributions"), "usd")} note={`Contributions ${fmt(t12("contributions"), "usd")}`} />;
 
   const cCash = (
     <Card href="/cash" hrefLabel="Cash & reserves" title="Cash on hand (GL month-end)" desc="Operating and reserves accounts.">

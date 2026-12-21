@@ -1,6 +1,6 @@
 import { query } from "@/lib/db";
 import { inScope, sq } from "@/lib/scope";
-import type { Period } from "@/lib/period";
+import { parsePeriod, type Period } from "@/lib/period";
 import type { Monthly } from "./accountant";
 
 /**
@@ -52,10 +52,10 @@ export type CashRow = {
   id: string; name: string; units: number; operating: number; reserves: number; escrow: number; deposit_cash: number; deposit_held: number; monthly_need: number; reserve_required: number;
 };
 
-/** Latest month-end balances per property, plus its average monthly cash need (operating expense and debt service, last 12 closed months). */
-export async function cashByProperty(ids: number[] | null): Promise<CashRow[]> {
-  const rows = await sq<{ property_id: number; property_name: string; units: number; operating: number; reserves: number; escrow: number; deposit_cash: number; deposit_held: number; monthly_need: number; reserve_required: number }>(`
-    with latest as (select max(month) m from gold.cash_balance_monthly),
+/** Month-end balances per property at the end of the period, plus its average monthly cash need (operating expense and debt service) over the period. */
+export async function cashByProperty(ids: number[] | null, p: Period = parsePeriod()): Promise<CashRow[]> {
+  const rows = await query<{ property_id: number; property_name: string; units: number; operating: number; reserves: number; escrow: number; deposit_cash: number; deposit_held: number; monthly_need: number; reserve_required: number }>(`
+    with latest as (select max(month) m from gold.cash_balance_monthly where month < $3::date),
     bal as (
       select c.property_id,
         sum(c.balance) filter (where c.role = 'operating_cash') operating, sum(c.balance) filter (where c.role = 'reserve_cash') reserves,
@@ -63,13 +63,13 @@ export async function cashByProperty(ids: number[] | null): Promise<CashRow[]> {
         sum(c.balance) filter (where c.role = 'deposit_liability') deposit_held
       from gold.cash_balance_monthly c, latest where c.month = latest.m group by 1),
     need as (
-      select property_id, sum(amount) / 12 monthly_need from gold.pnl_monthly
+      select property_id, sum(amount) / $4::int monthly_need from gold.pnl_monthly
       where account_class in ('operating_expense','debt_interest','debt_principal')
-        and month >= date_trunc('month', current_date) - interval '12 months' and month < date_trunc('month', current_date) group by 1)
+        and month >= $2::date and month < $3::date group by 1)
     select pr.property_id, pr.property_name, pr.unit_count units, coalesce(b.operating, 0) operating, coalesce(b.reserves, 0) reserves,
       coalesce(b.escrow, 0) escrow, coalesce(b.deposit_cash, 0) deposit_cash, coalesce(b.deposit_held, 0) deposit_held, coalesce(n.monthly_need, 0) monthly_need, coalesce(pr.reserve_required, 0) reserve_required
     from silver.properties pr left join bal b using (property_id) left join need n using (property_id)
-    where ${inScope("pr.property_id")} order by pr.property_name`, ids);
+    where ${inScope("pr.property_id")} order by pr.property_name`, [ids, p.from, p.to, Math.max(p.months, 1)]);
   return rows.map((r) => ({ id: `p:${r.property_id}`, name: r.property_name, units: r.units, operating: r.operating, reserves: r.reserves, escrow: r.escrow, deposit_cash: r.deposit_cash, deposit_held: r.deposit_held, monthly_need: r.monthly_need, reserve_required: r.reserve_required }));
 }
 

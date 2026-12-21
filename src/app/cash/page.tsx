@@ -20,7 +20,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const scope = await getScope(e);
   const isEntity = !!e && !scope.isAll;
   const period = await getPeriod();
-  const [rows, series, moves, escrow, escrowAccount] = await Promise.all([cashByProperty(scope.ids), cashSeries(scope.ids), cashMovements(scope.ids, period), escrowHistory(scope.ids), accountText("escrow", "the lender escrow account")]);
+  const [rows, series, moves, escrow, escrowAccount] = await Promise.all([cashByProperty(scope.ids, period), cashSeries(scope.ids), cashMovements(scope.ids, period), escrowHistory(scope.ids), accountText("escrow", "the lender escrow account")]);
   const thisYear = String(new Date().getFullYear());
   const noRecentRelease = escrow.length > 0 && !escrow.some((r) => r.year >= String(Number(thisYear) - 1) && r.releases > 0);
   // Collapse the categories to six for the monthly chart; the table below keeps every one.

@@ -1,12 +1,13 @@
 import { query } from "@/lib/db";
 import { inScope, sq } from "@/lib/scope";
+import type { Period } from "@/lib/period";
 import type { Monthly } from "./accountant";
 
 // Closed months only: the current month is partial on a cash-basis ledger.
 const CLOSED = "month < date_trunc('month', current_date)";
 const LAST_24 = "month >= date_trunc('month', current_date) - interval '24 months'";
 
-export async function assetData(ids: number[] | null) {
+export async function assetData(ids: number[] | null, period: Period) {
   const [perf, gpr, budget, loans, tiles, byProperty, units] = await Promise.all([
     // Monthly P&L with trailing-12-month windows computed over every closed month, then trimmed.
     sq<Monthly>(`
@@ -69,8 +70,8 @@ export async function assetData(ids: number[] | null) {
         round(100 * sum(market_rent - rent) filter (where is_occupied) / nullif(sum(market_rent) filter (where is_occupied), 0), 1) loss_to_lease_pct,
         sum(sqft) sqft
       from silver.units where ${inScope('property_id')}`, ids),
-    // Trailing 12 closed months by property, for comparison.
-    sq<{ property_id: number; property_name: string; units: number; revenue: number; opex: number; noi: number; noi_per_unit: number; opex_per_unit: number; opex_ratio: number | null }>(`
+    // The chosen period by property, for comparison.
+    query<{ property_id: number; property_name: string; units: number; revenue: number; opex: number; noi: number; noi_per_unit: number; opex_per_unit: number; opex_ratio: number | null }>(`
       select pr.property_id, pr.property_name, pr.unit_count units, sum(p.amount) filter (where p.account_class in ('rent_income','other_income')) revenue,
         sum(p.amount) filter (where p.account_class = 'operating_expense') opex,
         sum(case when p.account_class in ('rent_income','other_income') then p.amount when p.account_class = 'operating_expense' then -p.amount else 0 end) noi,
@@ -78,8 +79,8 @@ export async function assetData(ids: number[] | null) {
         round(sum(p.amount) filter (where p.account_class = 'operating_expense') / pr.unit_count) opex_per_unit,
         round(100 * sum(p.amount) filter (where p.account_class = 'operating_expense') / nullif(sum(p.amount) filter (where p.account_class in ('rent_income','other_income')), 0), 1) opex_ratio
       from gold.pnl_monthly p join silver.properties pr using (property_id)
-      where p.month >= date_trunc('month', current_date) - interval '12 months' and p.month < date_trunc('month', current_date) and ${inScope('p.property_id')}
-      group by pr.property_id, pr.property_name, pr.unit_count order by noi desc`, ids),
+      where p.month >= $2::date and p.month < $3::date and ${inScope('p.property_id')}
+      group by pr.property_id, pr.property_name, pr.unit_count order by noi desc`, [ids, period.from, period.to]),
     sq<{ units: number }>(`select count(*)::int units from silver.units where ${inScope('property_id')}`, ids),
   ]);
   return { perf, gpr, budget, loans, tiles: tiles[0], byProperty, units: units[0].units };

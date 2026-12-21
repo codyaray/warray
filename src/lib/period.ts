@@ -10,6 +10,7 @@ const monthName = (d: Date) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}
 
 export const PERIOD_CHOICES = [
   { id: "t12", label: "Last 12 months" },
+  { id: "t3", label: "Last 3 months" },
   { id: "ytd", label: "Year to date" },
   { id: "last", label: "Last month" },
 ] as const;
@@ -44,6 +45,7 @@ export function parsePeriod(raw?: string, now = new Date()): Period {
     const jan = new Date(Date.UTC(end.getUTCMonth() === 0 ? end.getUTCFullYear() - 1 : end.getUTCFullYear(), 0, 1));
     return make("ytd", `${jan.getUTCFullYear()} year to date`, jan, end);
   }
+  if (raw === "t3") return make("t3", `Last 3 months to ${monthName(addMonths(end, -1))}`, addMonths(end, -3), end);
   if (raw === "last") return make("last", monthName(addMonths(end, -1)), addMonths(end, -1), end);
   return make("t12", `Last 12 months to ${monthName(addMonths(end, -1))}`, addMonths(end, -12), end);
 }
