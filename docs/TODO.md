@@ -40,6 +40,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - No drafted commentary: a summary of what changed could be generated for the writer to edit.
 
 ## Scheduled imports
+- The Import data page (`/data/import`) starts `scripts/nightly-import.ts` as a detached process of the app, so it only works where the app runs on the machine with the database and Node (today, this Mac). A hosted app needs a job queue or worker instead. It shows live status from `bronze.sync_runs` and the import lock, but not the importer's output, and it cannot cancel a run. Only admins may use it (`data.import`); give it to other roles if wanted.
 - Hosted scheduling: the nightly import runs on the owner's Mac. Once hosting is approved, run `node scripts/nightly-import.ts --allow-remote` from a scheduler with `DATABASE_URL` set to a direct connection as the database owner (a transaction-mode pooler would drop the import lock), add an alert that does not depend on a Mac notification, and keep its log somewhere durable.
 - A Mac asleep at the scheduled time runs the import when it wakes (several missed nights make one run). Powered off or logged out, nothing runs until the next scheduled time; only the in-app warning shows it. Waking the Mac for it would need `pmset repeat`, which needs an administrator.
 - Docker and Supabase are not started by the nightly job; if they are down it fails and notifies.

@@ -17,6 +17,7 @@ describe("permissions", () => {
 
   it("lets only admins manage members", () => {
     for (const role of ROLES) expect(can([role], "org.manage")).toBe(role === "admin");
+    for (const role of ROLES) expect(can([role], "data.import")).toBe(role === "admin");
   });
 
   it("shows the account mapping to admins only", () => {

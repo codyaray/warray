@@ -6,18 +6,19 @@ import { LOCKED_EXIT, MONTHLY_REPORTS } from "@/scripts/import-plan";
 import { appendLog, importArgs, notifyMac, parseOptions, planNight, rotate, runNightly, summarize, type Target } from "@/scripts/nightly";
 
 const options = parseOptions([]);
+const ORG_ID = "123e4567-e89b-12d3-a456-426614174000";
 
 describe("parseOptions", () => {
   it("has defaults", () => {
-    expect(options).toEqual({ months: 3, fullEveryDays: 7, since: undefined, full: false, allowRemote: false });
+    expect(options).toEqual({ months: 3, fullEveryDays: 7, since: undefined, full: false, allowRemote: false, orgId: undefined });
   });
 
   it("reads each option", () => {
-    expect(parseOptions(["--months", "6", "--full-every-days", "14", "--since", "2019-01", "--full", "--allow-remote"]))
-      .toEqual({ months: 6, fullEveryDays: 14, since: "2019-01", full: true, allowRemote: true });
+    expect(parseOptions(["--months", "6", "--full-every-days", "14", "--since", "2019-01", "--full", "--allow-remote", "--org-id", ORG_ID]))
+      .toEqual({ months: 6, fullEveryDays: 14, since: "2019-01", full: true, allowRemote: true, orgId: ORG_ID });
   });
 
-  it.each([["--months", "0"], ["--months", "x"], ["--full-every-days", "-1"], ["--since", "2019"], ["--months"]])("refuses %s %s", (...argv) => {
+  it.each([["--months", "0"], ["--months", "x"], ["--full-every-days", "-1"], ["--since", "2019"], ["--months"], ["--org-id", "example"]])("refuses %s %s", (...argv) => {
     expect(() => parseOptions(argv)).toThrow(argv[0]);
   });
 });
@@ -61,6 +62,12 @@ describe("planNight", () => {
       withoutGroups: ["other"],
     });
     expect(db.asked[0]).toEqual(["id-1", "7", MONTHLY_REPORTS, ["2023-10", "2023-11"], 7]);
+  });
+
+  it("plans only the organization asked for, when one is", async () => {
+    const plan = await planNight(fakeDb({}), "2024-02-15", { ...since, orgId: "id-2" });
+    expect(plan.targets).toEqual([]);
+    expect(plan.withoutGroups).toEqual(["other"]);
   });
 
   it("forces a full run with --full, and needs none when every month is a recent one", async () => {

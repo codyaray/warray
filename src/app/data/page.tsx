@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
@@ -14,7 +15,7 @@ export default async function DataPage() {
   return (
     <>
       <div className="page-head"><h1>Data coverage</h1></div>
-      <p className="sub">What is stored, and how far back each dataset goes. Only the property groups you import are kept.</p>
+      <p className="sub">What is stored, and how far back each dataset goes. Only the property groups you import are kept. <Link href="/data/import" className="row-link">Import the latest</Link></p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
       <div className="tiles" style={{ marginTop: 8 }}>
         <Tile href="/dashboard/accountant" label="Ledger lines since Jan 2025" value={fmt(gl?.since_2025, "num")} note={`of ${fmt(gl?.total, "num")} in total, back to ${gl?.first_date}`} />
