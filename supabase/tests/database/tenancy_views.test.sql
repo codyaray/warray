@@ -22,11 +22,15 @@ insert into fixtures values
   ('chart_of_accounts', '', '[
     {"gl_account_id":"1","number":"1150","account_name":"Operating Cash","account_type":"Cash"},
     {"gl_account_id":"2","number":"4100","account_name":"Rent","account_type":"Income"},
-    {"gl_account_id":"3","number":"6072","account_name":"Repairs Labor","account_type":"Expense"}]'),
+    {"gl_account_id":"3","number":"6072","account_name":"Repairs Labor","account_type":"Expense"},
+    {"gl_account_id":"4","number":"4107","account_name":"Utilities - Water","account_type":"Other Income"},
+    {"gl_account_id":"5","number":"6173","account_name":"Water","account_type":"Expense"}]'),
   ('general_ledger', '2024-01', '[
     {"txn_id":"1","txn_detail_id":"1","account_id":"3","property_id":"1","post_date":"2024-01-05","debit":"50.00","reference":"100","party_name":"Example Co"},
     {"txn_id":"1","txn_detail_id":"2","account_id":"1","property_id":"1","post_date":"2024-01-05","credit":"50.00"},
-    {"txn_id":"2","txn_detail_id":"3","account_id":"2","property_id":"1","post_date":"2024-01-06","credit":"900.00"}]'),
+    {"txn_id":"2","txn_detail_id":"3","account_id":"2","property_id":"1","post_date":"2024-01-06","credit":"900.00"},
+    {"txn_id":"3","txn_detail_id":"4","account_id":"5","property_id":"1","post_date":"2024-01-07","debit":"80.00"},
+    {"txn_id":"4","txn_detail_id":"5","account_id":"4","property_id":"1","post_date":"2024-01-08","credit":"60.00"}]'),
   ('property_directory', '', '[{"property_id":"1","property_name":"Example Building","units":"2"}]'),
   ('unit_directory', '', '[
     {"unit_id":"1","property_id":"1","property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101","created_on":"2022-01-01"},

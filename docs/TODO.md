@@ -19,6 +19,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Economic occupancy counts garage and parking units as units; exclude them like the building unit counts do.
 - Suggested jobs are grouped by month, so a job that spans two months shows twice; merge them.
 - Contractual revenue (`/rent-roll`): rented add-ons with no price under-count the total; resolve each in AppFolio (price it or confirm it is free). Also not done: a history of contractual revenue by month (the rent roll is a snapshot), and lease-end dates or escalations for a forward view.
+- Utility recovery (`/costs`): the rules in `app.utility_recovery_rules` have no screen, only a local statement (like `app.cost_type_rules` had before `/costs/rules`). Decide with the owner whether the utility reimbursement fee counts as recovery (it does not today), then add an edit page. Also not done: electricity, gas and garbage recovery, and a per-tenant view of who was billed.
 - Parking: compare listed rent of rented items with the parking income account each month.
 
 - Returns: depreciation is straight-line on the purchase price (no later capital additions, cost segregation or bonus depreciation) unless the annual figure is entered; after-sale returns (selling costs, recapture, IRR) are not computed.
