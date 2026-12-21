@@ -33,6 +33,8 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Apply the global period picker to the dashboards, ledger and Jobs; only the cash, P&L and cash-flow pages use it now.
 - Monthly charts on P&L, Cash flow and Cash always show the last 24 months, whatever period is picked; an older range changes the totals and tables only. Needs the trend queries to take the period.
 - Extend the trace guide to rent collected / scheduled, DSCR and occupancy tiles.
+- Account mapping: the "Accounts not mapped" banner only counts the expense accounts with no group; it should name them and link to their rows, and unmapped rows should be marked. Deferred to keep the save-as-you-go change small; needs the banner to read the account list, not just a count.
+- Links look like plain text across the app ("Map accounts", the view filters). Needs an underline or other cue in the shared link style, checked against the Hub-copied files.
 
 ## Owner view
 - Owners cannot sign in to it: only admins and asset managers see `/owner`. An owner login needs an `owner` role, per-building grants (see Access) and hosting, and a decision on whether owners see residents' names.
