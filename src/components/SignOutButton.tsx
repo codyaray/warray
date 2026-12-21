@@ -1,3 +1,7 @@
+"use client";
+
+// A client component, so Tooltip gets a real element on the server render too; as a server component its
+// child reached Tooltip as a lazy reference, the server HTML lacked Tooltip's classes and hydration mismatched.
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/actions/session";
 import Tooltip from "@/components/Tooltip";
