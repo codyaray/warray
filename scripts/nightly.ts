@@ -14,6 +14,8 @@ export interface NightlyOptions {
   since?: string;
   full: boolean;
   allowRemote: boolean;
+  /** Only this organization (by id), for an import started from the app. */
+  orgId?: string;
 }
 
 export const DEFAULTS = { months: 3, fullEveryDays: 7 };
@@ -32,12 +34,15 @@ export function parseOptions(argv: string[]): NightlyOptions {
   };
   const since = value("since");
   if (since !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(since)) throw new Error("--since takes a month, YYYY-MM");
+  const orgId = value("org-id");
+  if (orgId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId)) throw new Error("--org-id takes an organization id");
   return {
     months: count("months", DEFAULTS.months),
     fullEveryDays: count("full-every-days", DEFAULTS.fullEveryDays),
     since,
     full: argv.includes("--full"),
     allowRemote: argv.includes("--allow-remote"),
+    orgId,
   };
 }
 
@@ -67,7 +72,7 @@ export async function planNight(db: Db, today: string, o: NightlyOptions): Promi
   // Which organizations have credentials, never the credentials: the importer reads its own.
   const orgs = (await db.query(
     "select o.id, o.slug from app.orgs o where exists (select 1 from app.appfolio_credentials c where c.org_id = o.id) order by o.slug",
-  )).rows as { id: string; slug: string }[];
+  )).rows.filter((r: { id: string }) => !o.orgId || r.id === o.orgId) as { id: string; slug: string }[];
   const targets: Target[] = [];
   const withoutGroups: string[] = [];
   for (const org of orgs) {

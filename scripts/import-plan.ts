@@ -1,6 +1,8 @@
 // What one import of one property group asks AppFolio for, and how a call's rows are stored. Used by
 // scripts/appfolio-import.ts and scripts/nightly.ts. Nothing here calls AppFolio.
 
+import { IMPORT_LOCK_KEY } from "../src/lib/import-lock.ts";
+
 export type Row = Record<string, unknown>;
 export interface Job { report: string; scope: string; body: Record<string, unknown>; }
 
@@ -86,7 +88,7 @@ export const LOCKED_EXIT = 75; // EX_TEMPFAIL
  * the importer ends.
  */
 export async function takeImportLock(db: Db): Promise<boolean> {
-  const { rows } = await db.query("select pg_try_advisory_lock(hashtext('ream:appfolio-import')) as locked");
+  const { rows } = await db.query("select pg_try_advisory_lock(hashtext($1)) as locked", [IMPORT_LOCK_KEY]);
   return rows[0].locked === true;
 }
 

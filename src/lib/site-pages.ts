@@ -50,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     collapsible: true,
     items: [
       { href: "/data", title: "Data coverage", icon: "🗄️", permission: "data.read" },
+      { href: "/data/import", title: "Import data", icon: "⬇️", permission: "data.import" },
       { href: "/inputs", title: "Inputs", icon: "✏️", permission: "investments.write" },
       { href: "/settings", title: "Settings", icon: "⚙️", permission: "org.manage" },
       { href: "/settings/accounts", title: "Account mapping", icon: "🗂️", permission: "org.manage" },

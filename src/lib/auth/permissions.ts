@@ -30,6 +30,7 @@ const GRANTS = {
   "owner.read": ["asset_manager"],
   "owner.write": ["asset_manager"],
   "data.read": [], // what has been imported
+  "data.import": [], // pull the latest from AppFolio
   "org.manage": [], // organization name, members and roles
 } as const satisfies Record<string, readonly Role[]>;
 
