@@ -33,7 +33,7 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
   const lease = (key: "rent" | "market_rent") => ({ key, label: key === "rent" ? "Rent" : "Market rent", numeric: true, format: usd });
   const renewalsPanel = (
     <>
-      <div className="tiles">
+      <div className="tiles" style={{ marginTop: 8 }}>
         <Tile label="Up for renewal, next 90 days" value={fmt(next90.length, "num")} note={`${fmt(next90.filter((l) => l.renewal_status === "Eligible").length, "num")} eligible for renewal · ${fmt(ren.expiring.length, "num")} leases still to end in all`} bench="renewalRate" />
         <Tile label="Renewed, last 90 days" value={fmt(rt.renewed, "num")} note={rt.signedLater ? `${fmt(rt.signedLater, "num")} more signed, starting later` : "Same tenant, new lease"} />
         <Tile label="Annual value added by renewals" value={usd(rt.annualValueAdded)} note={`Rent uplift × 12, on ${fmt(rt.measured, "num")} renewals with a known old rent`} />
