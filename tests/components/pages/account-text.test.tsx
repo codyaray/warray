@@ -24,6 +24,7 @@ vi.mock("@/lib/metrics/accounts", () => ({ accountText: async (role: string) => 
 vi.mock("@/lib/metrics/cashflow", () => ({ cashByProperty: async () => [], cashSeries: async () => [], cashMovements: async () => ({ byCategory: [], byMonth: [], big: [] }), escrowHistory: async () => [] }));
 vi.mock("@/lib/metrics/costs", () => ({ costSummary: async () => [], unclassified: async () => [] }));
 vi.mock("@/lib/metrics/parking", () => ({ rentableByType: async () => [], rentableItems: async () => [], parkingIncome: async () => [], parkingUnits: async () => [] }));
+vi.mock("@/lib/metrics/rent-roll", () => ({ rentRollUnits: async () => [] }));
 vi.mock("@/lib/metrics/ledger", () => ({ ledgerData: async () => ({ rows: [], recon: [], rollup: [], units: [], ar: { ledger_current: 0, ar_total: 0 } }) }));
 
 describe("pages name the organization's own accounts", () => {

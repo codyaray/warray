@@ -18,6 +18,7 @@ Things decided against or deferred, so they are not lost. See `.claude/rules/def
 - Decide whether the 2025 renovation spend counts as capital or operating for NOI and DSCR (Jobs can tag it capital; the P&L books it as AppFolio does).
 - Economic occupancy counts garage and parking units as units; exclude them like the building unit counts do.
 - Suggested jobs are grouped by month, so a job that spans two months shows twice; merge them.
+- Contractual revenue (`/rent-roll`): rented add-ons with no price under-count the total; resolve each in AppFolio (price it or confirm it is free). Also not done: a history of contractual revenue by month (the rent roll is a snapshot), and lease-end dates or escalations for a forward view.
 - Parking: compare listed rent of rented items with the parking income account each month.
 
 - Returns: depreciation is straight-line on the purchase price (no later capital additions, cost segregation or bonus depreciation) unless the annual figure is entered; after-sale returns (selling costs, recapture, IRR) are not computed.
