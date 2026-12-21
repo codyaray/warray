@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { MissingAccounts } from "@/components/MissingAccounts";
 import { requirePermission } from "@/lib/auth/session";
 import { Chart } from "@/components/Chart";
@@ -5,6 +6,7 @@ import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
 import { accountText } from "@/lib/metrics/accounts";
 import { parkingIncome, parkingUnits, rentableByType, rentableItems } from "@/lib/metrics/parking";
+import { rentRollUnits } from "@/lib/metrics/rent-roll";
 import { getScope } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,8 @@ const pct = (v: number) => fmt(v, "pct");
 export default async function ParkingPage() {
   await requirePermission("rent.read");
   const scope = await getScope();
-  const [groups, items, income, units, incomeAccount] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids), accountText("parking_income", "the parking income account")]);
+  const [groups, items, income, units, incomeAccount, rollUnits] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids), accountText("parking_income", "the parking income account"), rentRollUnits(scope.ids)]);
+  const rentInPlace = rollUnits.reduce((s, u) => s + u.current_rent, 0);
   const total = groups.reduce((s, g) => s + g.items, 0);
   const rented = groups.reduce((s, g) => s + g.rented, 0);
   const rentedMonthly = groups.reduce((s, g) => s + g.rented_monthly, 0);
@@ -26,6 +29,7 @@ export default async function ParkingPage() {
     <>
       <div className="page-head"><h1>Parking and add-ons</h1></div>
       <p className="sub">Parking spots, garages and storage that AppFolio rents separately from the apartment (&quot;rentable items&quot;).</p>
+      <p className="sub"><Link href="/rent-roll">Rent roll and contractual revenue</Link> adds these items to the rent on every unit.</p>
       <ScopeNote label={scope.label} isAll={scope.isAll} />
       <MissingAccounts needs={["parking_income"]} />
       <div className="tiles" style={{ marginTop: 8 }}>
@@ -33,6 +37,7 @@ export default async function ParkingPage() {
         <Tile label="Rented" value={total ? pct((rented / total) * 100) : "n/a"} note="Share of items with someone renting them" />
         <Tile label="Listed rent, rented items" value={usd(rentedMonthly)} note="Per month, at the item's listed price" />
         <Tile label="Asking rent, unrented" value={usd(vacantAsking)} note="Per month if all were rented at the listed price" status={vacantAsking > 0 ? "warning" : "good"} />
+        <Tile label="Contractual recurring revenue" value={usd(rentInPlace + rentedMonthly)} note="Rent in place plus rented items, per month" href="/rent-roll" />
         <Tile label="Parking income, last month" value={usd(last)} note={`Posted to ${incomeAccount} in the ledger`} />
       </div>
       <div className="cards" style={{ marginTop: 8 }}>

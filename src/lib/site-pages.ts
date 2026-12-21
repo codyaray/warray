@@ -22,6 +22,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/pnl", title: "Profit & loss", icon: "💵", permission: "financials.read" },
       { href: "/cash", title: "Cash & reserves", icon: "🏦", permission: "financials.read" },
       { href: "/cash-flow", title: "Cash flow", icon: "🌊", permission: "financials.read" },
+      { href: "/rent-roll", title: "Rent roll & add-ons", icon: "📋", permission: "rent.read" },
       { href: "/ledger", title: "Rent ledger", icon: "📒", permission: "rent.read" },
       { href: "/costs", title: "Costs by type", icon: "🏷️", permission: "financials.read" },
       { href: "/jobs", title: "Jobs", icon: "🛠️", permission: "maintenance.read" },

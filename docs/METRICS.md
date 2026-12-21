@@ -43,6 +43,9 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 | Tenant receivables and aging | AppFolio's aged receivables detail, taken once a day per property group. Each group shows its own newest successful snapshot, so groups can be as of different days. A property in several groups is read from the newest of them only. | `silver.receivables` |
 | NOI | Revenue (Income and Other Income accounts) − operating expenses (AppFolio "Expense" accounts), cash basis. Debt, escrow, distributions and contributions are excluded. | `gold.pnl_monthly` |
 | DSCR | Trailing-12-month NOI ÷ trailing-12-month mortgage interest + principal (mapped roles). Also a last-3-month run-rate. | `src/lib/metrics/asset.ts` |
+| Rent in place | Current rent of occupied units (`silver.units.rent`); a vacant unit counts $0 whatever the rent roll holds. Garage and parking spaces held as units are units too. | `src/lib/metrics/rent-roll.ts`, `/rent-roll` |
+| Rented add-ons | Monthly amount of rentable items (parking, garage, storage) that are rented. A rented item with no amount or $0 adds nothing and is listed on the page to check in AppFolio. | same |
+| Contractual recurring revenue | Rent in place + rented add-ons, per month. Its market equivalent is market rent of every unit, vacant or not, + the same add-ons. Under-counts while rented add-ons are unpriced. AppFolio's rent roll omits add-ons. | same, `/parking` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
 
 ## Leasing funnel
