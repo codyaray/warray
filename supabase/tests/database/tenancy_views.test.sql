@@ -32,9 +32,14 @@ insert into fixtures values
     {"unit_id":"1","property_id":"1","property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101","created_on":"2022-01-01"},
     {"unit_id":"2","property_id":"1","property_name":"Example Building","unit_name":"Garage 1","created_on":"2022-01-01"}]'),
   ('rent_roll', '', '[{"unit_id":"1","status":"Current","occupancy_id":"1","rent":"900.00"}]'),
-  ('tenant_directory', '', '[{"occupancy_id":"1","unit_id":"1","property_id":"1","move_in":"2022-02-01","rent":"900.00"}]'),
+  ('tenant_directory', '', '[
+    {"occupancy_id":"1","unit_id":"1","property_id":"1","move_in":"2022-02-01","move_out":"2024-03-31","rent":"950.00","last_lease_renewal":"2024-02-01","last_rent_increase":"2024-02-01"},
+    {"occupancy_id":"2","unit_id":"1","property_id":"1","move_in":"2024-04-01","rent":"1000.00"}]'),
+  ('lease_expiration_detail', '', '[{"occupancy_id":"2","unit_id":"1","property_id":"1","lease_expires":"2025-03-31","rent":"1000.00","market_rent":"1050.00","status":"Eligible"}]'),
   ('resident_financial_activity', '2024-01', '[
     {"property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101","occupancy_name":"Ada Example","account":"4100 - Rent","sum_charges":"900.00","sum_payments":"-900.00"}]'),
+  ('resident_financial_activity', '2024-02', '[
+    {"property_name":"","unit_name":"unit-101","unit_address":"1 Example St 101","occupancy_name":"Ada Example","account":"4100 - Rent","sum_charges":"950.00","sum_payments":"-950.00"}]'),
   ('work_order', '', '[
     {"work_order_id":"1","property_id":"1","unit_id":"1","created_at":"2024-01-01"},
     {"work_order_id":"2","property_id":"1","unit_id":"1","unit_turn_id":"1","created_at":"2024-01-01"}]'),
@@ -44,7 +49,7 @@ insert into fixtures values
     {"payable_invoice_detail_id":"2","property_id":"1","work_order_id":"2","account_name":"Repairs Labor","bill_date":"2024-01-02","paid":"20.00","payee_name":"Example Co"},
     {"payable_invoice_detail_id":"3","property_id":"1","account_name":"Repairs Labor","bill_date":"2024-01-02","paid":"2000.00","payee_name":"Example Co"}]'),
   ('guest_cards', '', '[{"guest_card_id":"1","property_id":"1","received":"2024-01-01"}]'),
-  ('rental_applications', '', '[{"rental_application_id":"1","property_id":"1","unit_id":"1","received":"2024-01-01","status":"Decision Pending"}]'),
+  ('rental_applications', '', '[{"rental_application_id":"1","property_id":"1","unit_id":"1","received":"2024-05-01","status":"Decision Pending"}]'),
   ('showings', '', '[{"showing_id":"1","created_at":"2024-01-01T12:00:00Z","property_id":"1","unit_id":"1","showing_time":"2024-01-02T17:00:00Z","status":"Completed"}]'),
   ('loans', '', '[{"loan_id":"1","property_id":"1"}]'),
   ('aged_receivables_detail', '2024-01-31', '[{"property_id":"1","unit_id":"1","amount_receivable":"10.00"}]'),

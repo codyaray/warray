@@ -1,4 +1,5 @@
 import type { FunnelUnit } from "@/lib/leasing-funnel";
+import type { ExpiringLease, Relet, Renewal } from "@/lib/renewals";
 import { inScope, sq } from "@/lib/scope";
 import type { Monthly } from "./accountant";
 
@@ -67,4 +68,23 @@ export async function leasingData(ids: number[] | null) {
       where ${inScope('a.property_id')} order by a.received_on desc`, ids),
   ]);
   return { tiles: tiles[0], vacant, moves, leadsWeekly, leadsBySource, appsByStatus, expirations, funnel, applications };
+}
+
+/** Renewals for the moves tab: leases still to end, leases renewed in the last 90 days, and re-lets. */
+export async function renewalsData(ids: number[] | null) {
+  const [expiring, renewed, relets] = await Promise.all([
+    sq<ExpiringLease>(`
+      select property_name, unit_name, lease_expires::text as lease_expires, rent, market_rent, renewal_status
+      from silver.lease_expirations where (lease_expires is null or lease_expires >= current_date) and ${inScope('property_id')}
+      order by lease_expires nulls last, property_name, unit_name`, ids),
+    sq<Renewal>(`
+      select property_name, unit_name, renewed_on::text as renewed_on, starts_later, rent_before, rent_after, uplift, uplift_pct, annual_value_added
+      from gold.lease_renewals where renewed_on >= current_date - 90 and ${inScope('property_id')}
+      order by renewed_on desc, property_name, unit_name`, ids),
+    sq<Relet>(`
+      select property_name, unit_name, move_in::text as move_in, previous_rent, new_rent, uplift, uplift_pct, annual_value_added
+      from gold.relet_uplift where move_in >= current_date - 365 and ${inScope('property_id')}
+      order by move_in desc, property_name, unit_name`, ids),
+  ]);
+  return { expiring, renewed, relets };
 }

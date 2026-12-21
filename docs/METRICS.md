@@ -56,6 +56,17 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 - **Applications**: **open** is any status but Canceled, Denied or Converted; **screened** has a screening date; **approved** is Converted or Approved.
 - **Applications per lead** counts leads from the date of the first application on file.
 
+## Renewals
+
+Shown on the Leasing agent, Moves & expirations tab. A renewal does not create a new occupancy: the same `occupancy_id` carries on with a new `last_lease_renewal` and `last_rent_increase` (tenant directory).
+
+- **Leases coming due** (`silver.lease_expirations`): AppFolio's lease expiration report, one row per occupancy. **Eligible** is AppFolio's own renewal eligibility. Month-to-month leases have no end date. Whether an offer has been sent is not in any report.
+- **Renewed** (`gold.lease_renewals`): occupancies with a `last_lease_renewal`, listed for the last 90 days. A renewal dated in the future is **signed, starts later**: it shows today's rent as the old rent and has no new rent, uplift or value.
+- **Old rent**: the tenant's own rent charge in the month before the rent increase. It comes from the tenant ledger (`resident_financial_activity`, accounts mapped to the rent income role), which has one row per tenant and account for every month since 2021 (`silver.unit_rent_monthly`). The ledger has no occupancy id, so a ledger row is matched to its unit by unit address, and the tenant is the series charging the most in the increase month. It is left blank (not guessed) when the ledger has no charge that month, or when the tenant moved in during it (a part-month charge).
+- **New rent**: the current rent on the rent roll (`silver.occupancies.rent`).
+- **Uplift** = new rent − old rent; **uplift %** = uplift ÷ old rent; **annual value added** = uplift × 12. The average uplift is total uplift ÷ total old rent over renewals with a known old rent.
+- **Re-let uplift** (`gold.relet_uplift`) is a separate figure: a tenancy that started after another in the same unit ended, not renewed since move-in, against the previous tenancy's largest rent charge in its last three months. It is not added to the renewal figure.
+
 ## Jobs
 
 - **Job total**: paid plus unpaid of the bill lines linked to the job. A unit turn's lines are those whose work order belongs to the turn.

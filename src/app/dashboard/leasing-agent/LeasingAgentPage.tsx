@@ -2,9 +2,10 @@ import { Chart } from "@/components/Chart";
 import { LocalDate } from "@/components/LocalDate";
 import { Tabs } from "@/components/Tabs";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
-import { fmt, isoDay } from "@/lib/format";
+import { fmt, isoDay, monthLabel } from "@/lib/format";
 import { funnelTotals, listedOn, stage, type FunnelUnit } from "@/lib/leasing-funnel";
-import { leasingData } from "@/lib/metrics/leasing";
+import { leasingData, renewalsData } from "@/lib/metrics/leasing";
+import { expiringByMonth, expiringWithin, MONTH_TO_MONTH, renewalState, renewalTotals, vsMarketPct } from "@/lib/renewals";
 import { getScope } from "@/lib/scope";
 import { LA_BASE, LA_TABS, type LaTab } from "./tabs";
 
@@ -22,6 +23,56 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
   const tApps = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications → approved" value={`${t.apps_approved} of ${t.apps_total}`} note={t.avg_days_conv === null ? "No conversion time yet" : `Avg ${fmt(t.avg_days_conv, "days")} to convert`} />;
   const tConv = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications per lead" value={conv === null ? "n/a" : fmt(conv, "pct")} note="Over the days both reports cover" bench="leadToLease" />;
   const tExp = <Tile href={`${LA_BASE}/moves`} label="Leases expiring, next 90 days" value={fmt(exp90, "num")} note="Renewal or re-let pipeline" bench="renewalRate" />;
+
+  const usd = (v: number | null) => fmt(v, "usd");
+  const pct = (v: number | null) => (v === null ? "n/a" : `${v > 0 ? "+" : ""}${fmt(v, "pct")}`);
+  const ren = tab === "moves" ? await renewalsData(scope.ids) : { expiring: [], renewed: [], relets: [] };
+  const rt = renewalTotals(ren.renewed);
+  const reletTotal = ren.relets.reduce((s, r) => s + r.annual_value_added, 0);
+  const next90 = expiringWithin(ren.expiring, 90, new Date());
+  const lease = (key: "rent" | "market_rent") => ({ key, label: key === "rent" ? "Rent" : "Market rent", numeric: true, format: usd });
+  const renewalsPanel = (
+    <>
+      <div className="tiles">
+        <Tile label="Up for renewal, next 90 days" value={fmt(next90.length, "num")} note={`${fmt(next90.filter((l) => l.renewal_status === "Eligible").length, "num")} eligible for renewal · ${fmt(ren.expiring.length, "num")} leases still to end in all`} bench="renewalRate" />
+        <Tile label="Renewed, last 90 days" value={fmt(rt.renewed, "num")} note={rt.signedLater ? `${fmt(rt.signedLater, "num")} more signed, starting later` : "Same tenant, new lease"} />
+        <Tile label="Annual value added by renewals" value={usd(rt.annualValueAdded)} note={`Rent uplift × 12, on ${fmt(rt.measured, "num")} renewals with a known old rent`} />
+        <Tile label="Average renewal uplift" value={rt.avgUpliftPct === null ? "n/a" : pct(rt.avgUpliftPct)} note="Total uplift ÷ total old rent" bench="renewalIncrease" />
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
+        <Card title="Leases coming due, by month" desc="Leases still to end, from AppFolio's lease expiration report. Eligible is AppFolio's own renewal eligibility.">
+          <DataTable plain itemLabel="months" rows={expiringByMonth(ren.expiring)} columns={[
+            { key: "month", label: "Month", format: (v: string) => (v === MONTH_TO_MONTH ? v : monthLabel(v)) },
+            { key: "leases", label: "Leases", numeric: true }, { key: "eligible", label: "Eligible", numeric: true },
+            { key: "rent", label: "Rent a month", numeric: true, format: usd }, { key: "market_rent", label: "Market rent", numeric: true, format: usd }]} />
+        </Card>
+        <Card title="Renewed in the last 90 days" desc="The old rent is the tenant's own rent charge in the month before the increase, from the tenant ledger. Uplift is the new rent over the old; annual value is uplift × 12.">
+          <DataTable itemLabel="renewals" rows={ren.renewed.map((r) => ({ ...r, state: renewalState(r) }))} columns={[
+            { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "renewed_on", label: "Renewed" }, { key: "state", label: "State" },
+            { key: "rent_before", label: "Old rent", numeric: true, format: usd }, { key: "rent_after", label: "New rent", numeric: true, format: usd },
+            { key: "uplift", label: "Uplift", numeric: true, format: usd }, { key: "uplift_pct", label: "Uplift %", numeric: true, format: pct },
+            { key: "annual_value_added", label: "Annual value added", numeric: true, format: usd }]} />
+        </Card>
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
+        <Card title="Upcoming lease expirations" desc="Every lease still to end, soonest first. Whether an offer has gone out is not in AppFolio's reports, so it is not shown here.">
+          <DataTable itemLabel="leases" rows={ren.expiring.map((l) => ({ ...l, vs_market: vsMarketPct(l.rent, l.market_rent) }))} columns={[
+            { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" },
+            { key: "lease_expires", label: "Lease ends", format: (v: string | null) => v ?? MONTH_TO_MONTH },
+            lease("rent"), lease("market_rent"), { key: "vs_market", label: "Rent vs market", numeric: true, format: pct },
+            { key: "renewal_status", label: "Renewal status" }]} />
+        </Card>
+      </div>
+      <div className="cards" style={{ marginTop: 8 }}>
+        <Card title="Re-let uplift, last 12 months" desc={`A different figure from renewals: a new tenant's starting rent over the previous tenant's last rent in the same unit. ${fmt(ren.relets.length, "num")} units, ${usd(reletTotal)} a year in total. Not added to the renewal figure.`}>
+          <DataTable itemLabel="re-lets" rows={ren.relets.map((r) => ({ ...r }))} columns={[
+            { key: "property_name", label: "Property" }, { key: "unit_name", label: "Unit" }, { key: "move_in", label: "New tenant moved in" },
+            { key: "previous_rent", label: "Previous rent", numeric: true, format: usd }, { key: "new_rent", label: "New rent", numeric: true, format: usd },
+            { key: "uplift_pct", label: "Uplift %", numeric: true, format: pct }, { key: "annual_value_added", label: "Annual value added", numeric: true, format: usd }]} />
+        </Card>
+      </div>
+    </>
+  );
 
   const toFill = (
     <Card title="Units to fill" desc="Vacant or on notice, oldest vacancy first." href={`${LA_BASE}/funnel`} hrefLabel="Funnel">
@@ -109,6 +160,7 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
             <Chart drill="/drill/moves?x={x}" data={d.moves} x="month" fmt="num" series={[{ key: "move_ins", label: "Move-ins", kind: "bar" }, { key: "move_outs", label: "Move-outs", kind: "bar", color: 1 }]} />
           </Card>
         </div>
+        {renewalsPanel}
       </>
     ),
   } satisfies Record<LaTab, React.ReactNode>;
