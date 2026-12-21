@@ -48,6 +48,16 @@ Which account is which is set per organization (`app.account_mapping`, edited at
 | Contractual recurring revenue | Rent in place + rented add-ons, per month. Its market equivalent is market rent of every unit, vacant or not, + the same add-ons. Under-counts while rented add-ons are unpriced. AppFolio's rent roll omits add-ons. | same, `/parking` |
 | Loss to lease | (Market rent − current rent) ÷ market rent on occupied units, today. | asset page |
 
+## Utility recovery
+
+`gold.utility_recovery_monthly` (one row per building and month), shown on `/costs` for the chosen scope and period (the last 12 months by default, or any range from the period picker).
+
+- **Cost**: debit minus credit on the expense accounts the organization's `cost` rules match.
+- **Recovered**: credit minus debit on the other-income accounts its `recovery` rules match, the water and sewer billed back to tenants.
+- **Recovery %**: recovered ÷ cost, for a month, a building or the whole range; no percentage when the cost is zero. Bills land every other month or so, so one month swings; read the range total.
+- **Rules**: `app.utility_recovery_rules` (kind `cost` or `recovery`, matched on account number or name, case-insensitive regular expression). Starting rules for a new organization are generic wording: expense accounts named Water or Sewer, income accounts named like "Utilities - water". Reimbursement fees and other income are not counted until a recovery rule matches them. Change the rules with a local statement; there is no screen yet (`docs/TODO.md`).
+- **Not counted**: electricity, gas and garbage (not back-billed through these accounts), and recoveries booked to an account no rule matches. A building whose tenants pay the utility directly shows cost with no recovery.
+
 ## Leasing funnel
 
 `gold.leasing_funnel`, one row per unit to fill: vacant, on notice or being evicted by the rent roll, or with an application still open.

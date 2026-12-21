@@ -23,6 +23,7 @@ vi.mock("@/lib/scope", () => ({ getScope: async () => ({ id: "all", label: "All"
 vi.mock("@/lib/metrics/accounts", () => ({ accountText: async (role: string) => `<${role} account>` }));
 vi.mock("@/lib/metrics/cashflow", () => ({ cashByProperty: async () => [], cashSeries: async () => [], cashMovements: async () => ({ byCategory: [], byMonth: [], big: [] }), escrowHistory: async () => [] }));
 vi.mock("@/lib/metrics/costs", () => ({ costSummary: async () => [], unclassified: async () => [] }));
+vi.mock("@/lib/metrics/utility-recovery", () => ({ utilityByMonth: async () => [{ key: "total", label: "Total", cost: 0, recovered: 0, pct: null }], utilityByProperty: async () => [] }));
 vi.mock("@/lib/metrics/parking", () => ({ rentableByType: async () => [], rentableItems: async () => [], parkingIncome: async () => [], parkingUnits: async () => [] }));
 vi.mock("@/lib/metrics/rent-roll", () => ({ rentRollUnits: async () => [] }));
 vi.mock("@/lib/metrics/ledger", () => ({ ledgerData: async () => ({ rows: [], recon: [], rollup: [], units: [], ar: { ledger_current: 0, ar_total: 0 } }) }));

@@ -3,7 +3,9 @@ import { requirePermission } from "@/lib/auth/session";
 import Link from "next/link";
 import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt } from "@/lib/format";
+import { UtilityRecoveryCard, totalRow } from "@/components/UtilityRecoveryCard";
 import { costSummary, unclassified } from "@/lib/metrics/costs";
+import { utilityByMonth, utilityByProperty } from "@/lib/metrics/utility-recovery";
 import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
@@ -16,7 +18,8 @@ export default async function CostsPage() {
   await requirePermission("financials.read");
   const scope = await getScope();
   const period = await getPeriod();
-  const [rows, loose] = await Promise.all([costSummary(scope.ids, period), unclassified(scope.ids, period)]);
+  const [rows, loose, recoveryByMonth, recoveryByProperty] = await Promise.all([costSummary(scope.ids, period), unclassified(scope.ids, period), utilityByMonth(scope.ids, period), utilityByProperty(scope.ids, period)]);
+  const recovery = totalRow(recoveryByMonth);
   const get = (...types: string[]) => rows.filter((r) => types.includes(r.cost_type));
   const sum = (rs: typeof rows) => rs.reduce((s, r) => s + r.total, 0);
   const tax = get("Property tax"), ins = get("Insurance"), mort = get("Mortgage interest", "Mortgage principal", "Mortgage escrow deposit"), util = get("Water", "Electricity", "Gas", "Garbage & recycling");
@@ -32,6 +35,7 @@ export default async function CostsPage() {
         <Tile href={detail("Insurance")} label="Insurance" value={usd(sum(ins))} note={ins[0] ? `${usd(ins[0].operating_cash)} from operating cash, ${usd(ins[0].escrow)} through escrow` : "None in this period"} />
         <Tile href="/costs#cost-types" label="Mortgage payments" value={usd(sum(mort))} note="Interest, principal and the escrow share" />
         <Tile href="/costs#cost-types" label="Utilities" value={usd(sum(util))} note="Water, electricity, gas, garbage" />
+        <Tile href="/costs#utility-recovery" label="Utility recovery" value={fmt(recovery.pct, "pct0")} note={recovery.cost > 0 ? `${usd(recovery.recovered)} of ${usd(recovery.cost)} water and sewer billed back` : "No water or sewer cost in this period"} />
         <Tile href="/costs/rules" label="Unclassified" value={usd(lost?.total ?? 0)} note={lost ? `${lost.lines} lines no rule matches` : "Every line matches a rule"} status={lost ? "warning" : "good"} />
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
@@ -41,6 +45,7 @@ export default async function CostsPage() {
             { key: "escrow", label: "Escrow", numeric: true, format: usd }, { key: "mgmt_card", label: "Management card", numeric: true, format: usd },
             { key: "journal", label: "Journal entry", numeric: true, format: usd }, { key: "lines", label: "Lines", numeric: true }]} />
         </Card>
+        <UtilityRecoveryCard byMonth={recoveryByMonth} byProperty={recoveryByProperty} periodLabel={period.label} />
         {loose.length > 0 && (
           <Card title="Largest unclassified lines" desc="No rule matches these. Add a rule on the rules page and they join a cost type.">
             <DataTable rows={loose} columns={[
