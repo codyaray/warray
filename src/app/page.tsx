@@ -6,6 +6,7 @@ import { can, homeFor } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/auth/session";
 import { fmt } from "@/lib/format";
 import { homeData } from "@/lib/metrics/home";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,9 @@ export default async function AdminHome() {
   const { roles } = await requireSession();
   if (!can(roles, "overview.read")) redirect(homeFor(roles));
   const scope = await getScope();
-  const { facts: f, sync } = await homeData(scope.ids);
+  const period = await getPeriod();
+  const { facts: f, sync } = await homeData(scope.ids, period);
+  const per = period.id === "t12" ? "last 12 closed months" : period.id === "t3" ? "last 3 months" : period.label;
   return (
     <>
       <div className="page-head"><h1>Admin: all roles</h1></div>
@@ -32,11 +35,11 @@ export default async function AdminHome() {
       <Section>At a glance</Section>
       <div className="tiles">
         <Tile href="/dashboard/property-manager/leases" label="Physical occupancy now" value={fmt((100 * f.occupied) / f.units, "pct")} note={`${f.occupied} of ${f.units} units`} bench="physicalOccupancy" />
-        <Tile href="/pnl?trace=noi#line-noi" label="NOI, last 12 closed months" value={fmt(f.noi_t12, "usd")} />
+        <Tile href="/pnl?trace=noi#line-noi" label={`NOI, ${per}`} value={fmt(f.noi_t12, "usd")} />
         <Tile href="/insights/maintenance" label="Open work orders" value={fmt(f.open_wo, "num")} />
         <Tile href="/dashboard/property-manager/rent" label="Tenant receivables" value={fmt(f.delinquent, "usd")} />
         <Tile href="/dashboard/accountant/payables" label="Unpaid bills" value={fmt(f.unpaid, "usd")} />
-        <Tile href="/dashboard/leasing-agent/pipeline" label="New leads, 30 days" value={fmt(f.leads30, "num")} />
+        <Tile href="/dashboard/leasing-agent/pipeline" label={`New leads, ${per}`} value={fmt(f.leads_p, "num")} />
       </div>
 
       <Section>Role dashboards</Section>

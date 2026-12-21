@@ -5,22 +5,25 @@ import { Callout, Card, DataTable, ScopeNote, Tile } from "@/components/ui";
 import { fmt, isoDay } from "@/lib/format";
 import { funnelTotals, listedOn, stage, type FunnelUnit } from "@/lib/leasing-funnel";
 import { leasingData } from "@/lib/metrics/leasing";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 import { LA_BASE, LA_TABS, type LaTab } from "./tabs";
 
 export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
   const scope = await getScope();
-  const d = await leasingData(scope.ids);
-  const t = d.tiles;
-  const conv = t.leads_since_first_app ? (100 * t.apps_total) / t.leads_since_first_app : null;
+  const period = await getPeriod();
+  const d = await leasingData(scope.ids, period);
+  const t = d.tiles, p = d.inPeriod;
+  const per = period.id === "t12" ? "T12" : period.id === "t3" ? "T3" : period.label;
+  const conv = p.leads ? (100 * p.apps) / p.leads : null;
   const exp90 = d.expirations.slice(0, 3).reduce((s, r) => s + (r.expiring as number), 0);
 
   const tVacant = <Tile href={`${LA_BASE}/moves`} label="Vacant units" value={fmt(t.vacant, "num")} note={`${t.ready_vacant} rent-ready · ${t.notice} on notice`} status={t.vacant === 0 ? "good" : t.vacant > 3 ? "serious" : "warning"} bench="physicalOccupancy" />;
   const tDays = <Tile href="/dashboard/property-manager/leases" label="Avg days vacant (vacant units)" value={t.avg_vacant_days === null ? "n/a" : fmt(t.avg_vacant_days, "days")} note="Since last move-out" bench="daysVacant" />;
   const tAsk = <Tile href="/dashboard/asset-manager/income" label="Asking rent vs market (vacant)" value={t.avg_ask_vs_market === null ? "n/a" : fmt(t.avg_ask_vs_market, "pct")} note="Advertised rent over market rent" />;
-  const tLeads = <Tile href={`${LA_BASE}/pipeline`} label="Leads, last 30 days" value={fmt(t.leads_30d, "num")} note={`${fmt(t.leads_total, "num")} on file since ${t.first_lead?.slice(0, 10) ?? "n/a"}`} />;
-  const tApps = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications → approved" value={`${t.apps_approved} of ${t.apps_total}`} note={t.avg_days_conv === null ? "No conversion time yet" : `Avg ${fmt(t.avg_days_conv, "days")} to convert`} />;
-  const tConv = <Tile href="/dashboard/leasing-agent/pipeline" label="Applications per lead" value={conv === null ? "n/a" : fmt(conv, "pct")} note="Over the days both reports cover" bench="leadToLease" />;
+  const tLeads = <Tile href={`${LA_BASE}/pipeline`} label={`Leads, ${per}`} value={fmt(p.leads, "num")} note={`${fmt(t.leads_total, "num")} on file since ${t.first_lead?.slice(0, 10) ?? "n/a"}`} />;
+  const tApps = <Tile href="/dashboard/leasing-agent/pipeline" label={`Applications → approved, ${per}`} value={`${p.apps_approved} of ${p.apps}`} note={p.avg_days_conv === null ? "No conversion time yet" : `Avg ${fmt(p.avg_days_conv, "days")} to convert`} />;
+  const tConv = <Tile href="/dashboard/leasing-agent/pipeline" label={`Applications per lead, ${per}`} value={conv === null ? "n/a" : fmt(conv, "pct")} note="Applications received ÷ leads received in the period" bench="leadToLease" />;
   const tExp = <Tile href={`${LA_BASE}/moves`} label="Leases expiring, next 90 days" value={fmt(exp90, "num")} note="Renewal or re-let pipeline" bench="renewalRate" />;
 
   const toFill = (
@@ -89,10 +92,10 @@ export default async function LeasingAgentPage({ tab }: { tab: LaTab }) {
           <Card title="New leads per week, by source" desc="Guest cards received, last 26 weeks.">
             <Chart drill="/drill/leads?x={x}" data={d.leadsWeekly} x="month" xKind="text" fmt="num" stacked series={[{ key: "showmojo", label: "ShowMojo" }, { key: "zillow", label: "Zillow" }, { key: "apartments_com", label: "Apartments.com" }, { key: "other", label: "Other / none" }]} />
           </Card>
-          <Card title="Leads by source" desc="Where inquiries came from, last 12 months.">
+          <Card title="Leads by source" desc={`Where inquiries came from, ${per}.`}>
             <DataTable rows={d.leadsBySource} columns={[{ key: "source", label: "Source" }, { key: "leads", label: "Leads", numeric: true }]} />
           </Card>
-          <Card title="Applications by status">
+          <Card title="Applications by status" desc={`Received ${per}.`}>
             <DataTable rows={d.appsByStatus} columns={[{ key: "status", label: "Status" }, { key: "apps", label: "Applications", numeric: true }]} />
           </Card>
         </div>

@@ -37,7 +37,7 @@ describe("pages name the organization's own accounts", () => {
 
   it("parking: the parking income account", async () => {
     render(await ParkingPage());
-    expect(screen.getByText("Parking income, last month: Posted to <parking_income account> in the ledger")).toBeInTheDocument();
+    expect(screen.getByText("Parking income, last 12 months: Posted to <parking_income account> in the ledger")).toBeInTheDocument();
     expect(screen.getByText("needs parking_income")).toBeInTheDocument();
   });
 

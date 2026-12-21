@@ -7,6 +7,7 @@ import { fmt } from "@/lib/format";
 import { accountText } from "@/lib/metrics/accounts";
 import { parkingIncome, parkingUnits, rentableByType, rentableItems } from "@/lib/metrics/parking";
 import { rentRollUnits } from "@/lib/metrics/rent-roll";
+import { getPeriod } from "@/lib/period-server";
 import { getScope } from "@/lib/scope";
 
 export const dynamic = "force-dynamic";
@@ -17,13 +18,15 @@ const pct = (v: number) => fmt(v, "pct");
 export default async function ParkingPage() {
   await requirePermission("rent.read");
   const scope = await getScope();
+  const period = await getPeriod();
   const [groups, items, income, units, incomeAccount, rollUnits] = await Promise.all([rentableByType(scope.ids), rentableItems(scope.ids), parkingIncome(scope.ids), parkingUnits(scope.ids), accountText("parking_income", "the parking income account"), rentRollUnits(scope.ids)]);
   const rentInPlace = rollUnits.reduce((s, u) => s + u.current_rent, 0);
   const total = groups.reduce((s, g) => s + g.items, 0);
   const rented = groups.reduce((s, g) => s + g.rented, 0);
   const rentedMonthly = groups.reduce((s, g) => s + g.rented_monthly, 0);
   const vacantAsking = groups.reduce((s, g) => s + g.vacant_asking, 0);
-  const last = income.length > 1 ? (Number(income[income.length - 2].income) || 0) : 0; // last closed month
+  const inPeriod = income.filter((r) => (r.month as string) >= period.from.slice(0, 7) && (r.month as string) < period.to.slice(0, 7));
+  const periodIncome = inPeriod.reduce((s, r) => s + (Number(r.income) || 0), 0);
   const table = groups.map((g) => ({ ...g, rate: g.items ? (g.rented / g.items) * 100 : null }));
   return (
     <>
@@ -38,7 +41,7 @@ export default async function ParkingPage() {
         <Tile label="Listed rent, rented items" value={usd(rentedMonthly)} note="Per month, at the item's listed price" />
         <Tile label="Asking rent, unrented" value={usd(vacantAsking)} note="Per month if all were rented at the listed price" status={vacantAsking > 0 ? "warning" : "good"} />
         <Tile label="Contractual recurring revenue" value={usd(rentInPlace + rentedMonthly)} note="Rent in place plus rented items, per month" href="/rent-roll" />
-        <Tile label="Parking income, last month" value={usd(last)} note={`Posted to ${incomeAccount} in the ledger`} />
+        <Tile label={`Parking income, ${period.id === "t12" ? "last 12 months" : period.id === "t3" ? "last 3 months" : period.label}`} value={usd(periodIncome)} note={`Posted to ${incomeAccount} in the ledger`} />
       </div>
       <div className="cards" style={{ marginTop: 8 }}>
         <Card title="Parking income by month" desc={`What the ledger posted to ${incomeAccount}. Compare with the listed rent of rented items above.`}>

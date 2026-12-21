@@ -9,46 +9,52 @@ import { watchList } from "@/lib/metrics/anomalies";
 import { assetData } from "@/lib/metrics/asset";
 import { cashByProperty, cashSeries } from "@/lib/metrics/cashflow";
 import { fixedCosts } from "@/lib/metrics/pnl";
-import { portfolioData } from "@/lib/metrics/portfolio";
-import { parsePeriod } from "@/lib/period";
+import { asPeriod, portfolioData } from "@/lib/metrics/portfolio";
+import { getPeriod } from "@/lib/period-server";
 import { actualLadder, position } from "@/lib/returns";
 import { getScope } from "@/lib/scope";
 import { AM_BASE, AM_TABS, type AmTab } from "./tabs";
 
 export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
   const scope = await getScope();
-  const t12period = parsePeriod();
-  const [d, cashRows, cashTrend, watch, fixed, portfolio] = await Promise.all([assetData(scope.ids), cashByProperty(scope.ids), cashSeries(scope.ids), watchList(scope.ids), fixedCosts(scope.ids, t12period), portfolioData(null)]);
-  const pos = position(portfolio.props, scope.ids, portfolio.settings);
+  const period = await getPeriod();
+  const [d, cashRows, cashTrend, watch, fixed, portfolio] = await Promise.all([assetData(scope.ids, period), cashByProperty(scope.ids, period), cashSeries(scope.ids), watchList(scope.ids), fixedCosts(scope.ids, period), portfolioData(null, period)]);
+  const pos = position(asPeriod(portfolio.props), scope.ids, portfolio.settings);
+  // Everything below that says "period" covers whole closed months from the header's picker. Yearly figures scale it to 12 months.
+  const inPeriod = d.perf.filter((r) => (r.month as string) >= period.from.slice(0, 7) && (r.month as string) < period.to.slice(0, 7));
+  const psum = (k: string) => inPeriod.reduce((s, r) => s + ((r[k] as number) ?? 0), 0);
+  const endMonth = new Date(Date.UTC(Number(period.to.slice(0, 4)), Number(period.to.slice(5, 7)) - 2, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  const per = period.id === "t12" ? "T12" : period.id === "t3" ? "T3" : period.label;
+  const yearly = (v: number) => (inPeriod.length ? (v * 12) / inPeriod.length : 0);
+  const pRev = psum("revenue"), pOpex = psum("opex"), pNoi = pRev - pOpex, pDs = psum("interest") + psum("principal");
+  const pCfads = pNoi - pDs, pDist = psum("distributions"), pNet = pCfads - pDist;
+  const pMargin = pRev > 0 ? (100 * pNoi) / pRev : null, pOpexRatio = pRev > 0 ? (100 * pOpex) / pRev : null;
+  const pDscr = inPeriod.length && pDs > 0 ? pNoi / pDs : null;
   const returns = actualLadder(pos);
   // The furthest step that has all its inputs: appreciation and tax savings need assumptions.
   const [fullest] = returns.filter((r) => r.onEquity !== null).slice(-1);
   const cashOp = cashRows.reduce((t, r) => t + r.operating, 0), cashRes = cashRows.reduce((t, r) => t + r.reserves, 0), cashNeed = cashRows.reduce((t, r) => t + r.monthly_need, 0);
   const last = d.perf[d.perf.length - 1];
   const g = d.gpr.map((r) => ({ month: r.month as string, gpr: r.gpr as number, collected: r.collected as number, pct: pct(r.collected as number, r.gpr as number) }));
-  const gl = g[g.length - 1];
-  const g3 = g.slice(-3);
-  const gpr3 = pct(g3.reduce((s, r) => s + r.collected, 0), g3.reduce((s, r) => s + r.gpr, 0));
-  const dscr = last?.t12_dscr as number | null;
+    const gp = g.filter((r) => r.month >= period.from.slice(0, 7) && r.month < period.to.slice(0, 7));
+  const gprP = pct(gp.reduce((s, r) => s + r.collected, 0), gp.reduce((s, r) => s + r.gpr, 0));
+  const dscr = pDscr;
   const dscrStatus: Status | undefined = dscr === null || dscr === undefined ? undefined : dscr >= 1.25 ? "good" : dscr >= 1.0 ? "warning" : "critical";
-  const opexUnit = last ? d.perf.slice(-12).reduce((s, r) => s + (r.opex as number), 0) / Math.max(d.units, 1) : null;
+  const opexUnit = inPeriod.length ? yearly(pOpex) / Math.max(d.units, 1) : null;
   const nextLoan = d.loans[0];
-  const t12cfads = d.perf.slice(-12).reduce((s, r) => s + (r.cash_flow as number), 0);
-  const t12dist = d.perf.slice(-12).reduce((s, r) => s + (r.distributions as number), 0);
-  const t12net = t12cfads - t12dist;
   const perfCf = d.perf.map((r) => ({ ...r, net_after_dist: (r.cash_flow as number) - (r.distributions as number) }));
 
-  const tGpr = <Tile href="/ledger" label="Rent collected ÷ gross potential rent" value={gl ? fmt(gl.pct, "pct") : "n/a"} note={`${gl?.month}: ${fmt(gl?.collected, "usd")} of ${fmt(gl?.gpr, "usd")} · last 3 mo ${fmt(gpr3, "pct")}`} />;
-  const tNoi = <Tile href="/pnl?trace=noi#line-noi" label="NOI, trailing 12 months" value={fmt(last?.t12_noi as number | null, "usd")} note={`Margin ${fmt(last?.t12_noi_margin as number | null, "pct")}`} bench="noiMargin" />;
-  const tRun = <Tile href="/pnl?trace=noi#line-noi" label="NOI run-rate (last 3 months × 4)" value={fmt(last?.r3_noi_annual as number | null, "usd")} note="Less distorted than T12 by the 2025 renovation spending" />;
-  const tDscr = <Tile href="/cash-flow" label="DSCR, trailing 12 months" value={dscr === null || dscr === undefined ? "n/a" : fmt(dscr, "x")} status={dscrStatus} note={`NOI ÷ (mortgage interest + principal). Last-3-month run-rate: ${fmt(last?.r3_dscr as number | null, "x")}`} bench="dscr" />;
-  const tOpex = <Tile href="/pnl?trace=opexRatio#line-opex" label="Operating expense ratio, T12" value={fmt(last?.t12_opex_ratio as number | null, "pct")} note="Operating expenses ÷ revenue" bench="opexRatio" />;
-  const tCf = <Tile href="/pnl?trace=cfdist#line-cfdist" label="Cash flow after distributions, T12" value={fmt(t12net, "usd")} note={`${fmt(t12cfads, "usd")} after debt service, less ${fmt(t12dist, "usd")} distributions`} />;
-  const tCash = <Tile href="/cash?trace=cash#cash-total" label="Cash vs reserves" value={fmt(cashOp, "usd")} note={`Operating cash. Reserves ${fmt(cashRes, "usd")} · covers ${cashNeed > 0 ? (cashOp / cashNeed).toFixed(1) : "n/a"} months of expenses and debt service`}
+  const tGpr = <Tile href="/ledger" label="Rent collected ÷ gross potential rent" value={gp.length ? fmt(gprP, "pct") : "n/a"} note={`${per}: ${fmt(gp.reduce((s, r) => s + r.collected, 0), "usd")} of ${fmt(gp.reduce((s, r) => s + r.gpr, 0), "usd")}`} />;
+  const tNoi = <Tile href="/pnl?trace=noi#line-noi" label={`NOI, ${per}`} value={inPeriod.length ? fmt(pNoi, "usd") : "n/a"} note={`Margin ${fmt(pMargin, "pct")}`} bench="noiMargin" />;
+  const tRun = <Tile href="/pnl?trace=noi#line-noi" label={period.id === "t12" ? "NOI run-rate (last 3 months × 4)" : `NOI, ${per}, annualised`} value={period.id === "t12" ? fmt(last?.r3_noi_annual as number | null, "usd") : inPeriod.length ? fmt(yearly(pNoi), "usd") : "n/a"} note={period.id === "t12" ? "Less distorted than T12 by the 2025 renovation spending" : "The period's NOI scaled to 12 months"} />;
+  const tDscr = <Tile href="/cash-flow" label={`DSCR, ${per}`} value={dscr === null || dscr === undefined ? "n/a" : fmt(dscr, "x")} status={dscrStatus} note={`NOI ÷ (mortgage interest + principal).${period.id === "t12" ? ` Last-3-month run-rate: ${fmt(last?.r3_dscr as number | null, "x")}` : ""}`} bench="dscr" />;
+  const tOpex = <Tile href="/pnl?trace=opexRatio#line-opex" label={`Operating expense ratio, ${per}`} value={inPeriod.length ? fmt(pOpexRatio, "pct") : "n/a"} note="Operating expenses ÷ revenue" bench="opexRatio" />;
+  const tCf = <Tile href="/pnl?trace=cfdist#line-cfdist" label={`Cash flow after distributions, ${per}`} value={fmt(pNet, "usd")} note={`${fmt(pCfads, "usd")} after debt service, less ${fmt(pDist, "usd")} distributions`} />;
+  const tCash = <Tile href="/cash?trace=cash#cash-total" label={`Cash vs reserves, end of ${endMonth}`} value={fmt(cashOp, "usd")} note={`Operating cash. Reserves ${fmt(cashRes, "usd")} · covers ${cashNeed > 0 ? (cashOp / cashNeed).toFixed(1) : "n/a"} months of expenses and debt service`}
     status={cashNeed > 0 ? (cashOp / cashNeed >= 3 ? "good" : cashOp / cashNeed >= 1.5 ? "warning" : "serious") : undefined} />;
 
-  const tCoc = <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label="Cash-on-cash, T12" value={fmt(returns[0].onInvested, "pct")} note={`Cash flow after debt service ÷ cash invested. On equity today: ${fmt(returns[0].onEquity, "pct")}`} />;
-  const tRoe = <Tile href={`/portfolio/returns?trace=totalReturn#return-${fullest?.key ?? "cash"}`} label="Total return on equity, T12" value={fmt(fullest?.onEquity, "pct")} note={fullest ? `${fullest.label}. Estimate` : pos.problem ?? "No equity estimate"} />;
+  const tCoc = <Tile href="/portfolio/returns?trace=cashOnCash#return-cash" label={`Cash-on-cash, ${per}${period.months === 12 ? "" : ", annualised"}`} value={fmt(returns[0].onInvested, "pct")} note={`Cash flow after debt service ÷ cash invested. On equity today: ${fmt(returns[0].onEquity, "pct")}`} />;
+  const tRoe = <Tile href={`/portfolio/returns?trace=totalReturn#return-${fullest?.key ?? "cash"}`} label={`Total return on equity, ${per}${period.months === 12 ? "" : ", annualised"}`} value={fmt(fullest?.onEquity, "pct")} note={fullest ? `${fullest.label}. Estimate` : pos.problem ?? "No equity estimate"} />;
 
   const cGpr = (
     <Card href="/ledger" hrefLabel="Rent ledger" title="Rent collected as % of gross potential rent" desc="Potential = market rent of every unit in the portfolio that month, vacant or not. Market rent is today's rent applied to history.">
@@ -68,7 +74,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
     overview: (
       <>
         <div className="tiles">{tGpr}{tNoi}{tOpex}{tDscr}{tCf}{tCash}{tCoc}{tRoe}</div>
-        <div className="cards" style={{ marginTop: 8 }}>{cGpr}{cNoi}<FixedCostsCard rows={fixed.rows} lastTax={fixed.lastTax} periodLabel={t12period.label} units={d.units} /><WatchList items={watch} /></div>
+        <div className="cards" style={{ marginTop: 8 }}>{cGpr}{cNoi}<FixedCostsCard rows={fixed.rows} lastTax={fixed.lastTax} periodLabel={period.label} units={d.units} /><WatchList items={watch} /></div>
         {distortion}
         <p className="more">More on the other tabs: income detail, debt and cash flow, budget variance, and the property comparison.</p>
       </>
@@ -77,8 +83,8 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
       <>
         <div className="tiles">
           {tGpr}{tOpex}{tRun}
-          <Tile href="/pnl?trace=opex#line-opex" label="Operating expense per unit, T12" value={fmt(opexUnit, "usd")} note={`${d.units} units`} bench="opexPerUnit" />
-          <Tile href="/dashboard/property-manager/leases" label="Loss to lease" value={d.tiles.loss_to_lease_pct === null ? "n/a" : fmt(d.tiles.loss_to_lease_pct, "pct")} note={`${fmt(d.tiles.loss_to_lease, "usd")} a month under market on occupied units`} />
+          <Tile href="/pnl?trace=opex#line-opex" label={`Operating expense per unit, ${per}${period.months === 12 ? "" : ", annualised"}`} value={fmt(opexUnit, "usd")} note={`${d.units} units`} bench="opexPerUnit" />
+          <Tile href="/dashboard/property-manager/leases" label="Loss to lease, now" value={d.tiles.loss_to_lease_pct === null ? "n/a" : fmt(d.tiles.loss_to_lease_pct, "pct")} note={`${fmt(d.tiles.loss_to_lease, "usd")} a month under market on occupied units`} />
         </div>
         <div className="cards" style={{ marginTop: 8 }}>
           {cGpr}
@@ -134,7 +140,7 @@ export default async function AssetManagerPage({ tab }: { tab: AmTab }) {
       <Callout><b>Budget is portfolio-level.</b> AppFolio's budget comparison gives totals for the whole Warray group and cannot be split by property or portfolio. Clear the filter above to see it.</Callout>
     ),
     properties: (
-      <Card title="Property comparison, trailing 12 months" desc="Revenue, expenses and NOI per property. Click a property to see what drives its expenses." href="/pnl" hrefLabel="P&L by property">
+      <Card title={`Property comparison, ${per}`} desc="Revenue, expenses and NOI per property. Click a property to see what drives its expenses." href="/pnl" hrefLabel="P&L by property">
         <DataTable rows={d.byProperty} rowHref={(r) => `/pnl?e=p:${r.property_id}`} columns={[
           { key: "property_name", label: "Property" }, { key: "units", label: "Units", numeric: true },
           { key: "revenue", label: "Revenue", numeric: true, format: (v: number) => fmt(v, "usd") },

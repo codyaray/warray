@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
-import { inScope, sq } from "@/lib/scope";
+import { parsePeriod, type Period } from "@/lib/period";
+import { inScope } from "@/lib/scope";
 
 // Valuation, returns, debt and tax-program screens. Everything here is an ESTIMATE built from the ledger plus the
 // few inputs AppFolio cannot supply (app.property_inputs, app.settings). Each figure says which it is.
@@ -14,6 +15,8 @@ export type PropertyView = {
   loan_balance: number | null; loan_balance_as_of: string | null; loan_type: string | null; prepay_ends_on: string | null; prepay_terms: string | null; market_rate: number | null; notes: string | null;
   cash_invested: number | null; annual_depreciation: number | null;
   // from the ledger
+  // The same six, for the header's period scaled to a year (see `asPeriod`).
+  noi_p: number; rev_p: number; opex_p: number; interest_p: number; principal_p: number; dist_p: number;
   noi_t12: number; noi_run: number; rev_t12: number; opex_t12: number; interest_t12: number; principal_t12: number; dist_t12: number;
   tax_t3: number; tax_est_annual: number; contributions: number; distributions: number; gl_basis: number; gl_loan_proceeds: number; avg_rent: number | null;
   repair_spend_24m: number;
@@ -29,9 +32,17 @@ export async function loadSettings(): Promise<Settings> {
   return { cap_rate_low: m.cap_rate_low ?? 6, cap_rate_high: m.cap_rate_high ?? 6.8, target_ltv: m.target_ltv ?? 75, target_dscr: m.target_dscr ?? 1.25, market_rate: m.market_rate ?? null, appreciation_rate: m.appreciation_rate ?? null, land_share: m.land_share ?? null, tax_rate: m.tax_rate ?? null };
 }
 
-export async function portfolioData(ids: number[] | null) {
+/**
+ * The buildings with their yearly ledger figures taken from the chosen period (scaled to 12 months) instead of the last
+ * 12 months. Values, loans and everything else stay as they are: valuation is not a period figure.
+ */
+export const asPeriod = (props: PropertyView[]): PropertyView[] => props.map((p) => ({
+  ...p, noi_t12: p.noi_p, rev_t12: p.rev_p, opex_t12: p.opex_p, interest_t12: p.interest_p, principal_t12: p.principal_p, dist_t12: p.dist_p,
+}));
+
+export async function portfolioData(ids: number[] | null, period: Period = parsePeriod()) {
   const settings = await loadSettings();
-  const base = await sq<Record<string, unknown> & { property_id: number }>(`
+  const base = await query<Record<string, unknown> & { property_id: number }>(`
     with last_tax as (select max(month) m from gold.pnl_monthly where account_name = 'Property Tax' and amount <> 0),
     fin as (
       select p.property_id,
@@ -46,6 +57,13 @@ export async function portfolioData(ids: number[] | null) {
         coalesce(sum(p.amount) filter (where p.account_class = 'owner_distribution' and p.month >= date_trunc('month', current_date) - interval '12 months' and p.month < date_trunc('month', current_date)), 0) dist_t12,
         coalesce(sum(p.amount) filter (where p.account_name = 'Property Tax' and p.month >= date_trunc('month', current_date) - interval '3 months' and p.month < date_trunc('month', current_date)), 0) tax_t3,
         coalesce(sum(p.amount) filter (where p.account_name = 'Property Tax' and p.month > (select m from last_tax) - interval '12 months' and p.month <= (select m from last_tax)), 0) tax_est_annual,
+        coalesce(sum(case when p.account_class in ('rent_income','other_income') then p.amount when p.account_class = 'operating_expense' then -p.amount else 0 end)
+          filter (where p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int noi_p,
+        coalesce(sum(p.amount) filter (where p.account_class in ('rent_income','other_income') and p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int rev_p,
+        coalesce(sum(p.amount) filter (where p.account_class = 'operating_expense' and p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int opex_p,
+        coalesce(sum(p.amount) filter (where p.account_class = 'debt_interest' and p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int interest_p,
+        coalesce(sum(p.amount) filter (where p.account_class = 'debt_principal' and p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int principal_p,
+        coalesce(sum(p.amount) filter (where p.account_class = 'owner_distribution' and p.month >= $2::date and p.month < $3::date), 0) * 12.0 / $4::int dist_p,
         coalesce(sum(p.amount) filter (where p.account_class = 'owner_contribution'), 0) contributions,
         coalesce(sum(p.amount) filter (where p.account_class = 'owner_distribution'), 0) distributions,
         coalesce(sum(p.amount) filter (where p.expense_group in ('repairs_and_maintenance','unit_turns') and p.month >= date_trunc('month', current_date) - interval '24 months' and p.month < date_trunc('month', current_date)), 0) repair_spend_24m
@@ -63,6 +81,7 @@ export async function portfolioData(ids: number[] | null) {
       (select round(avg(u.rent)) from silver.units u where u.property_id = pr.property_id and u.is_occupied) avg_rent,
       i.acquired_on::text, i.purchase_price, i.cap_rate, i.appraised_value, i.appraised_on::text, i.loan_balance, i.loan_balance_as_of::text,
       i.loan_type, i.prepay_ends_on::text, i.prepay_terms, i.market_rate, i.notes, i.cash_invested, i.annual_depreciation,
+      coalesce(f.noi_p, 0) noi_p, coalesce(f.rev_p, 0) rev_p, coalesce(f.opex_p, 0) opex_p, coalesce(f.interest_p, 0) interest_p, coalesce(f.principal_p, 0) principal_p, coalesce(f.dist_p, 0) dist_p,
       coalesce(f.noi_t12, 0) noi_t12, coalesce(f.noi_run, 0) noi_run, coalesce(f.rev_t12, 0) rev_t12, coalesce(f.opex_t12, 0) opex_t12,
       coalesce(f.interest_t12, 0) interest_t12, coalesce(f.principal_t12, 0) principal_t12, coalesce(f.dist_t12, 0) dist_t12,
       coalesce(f.tax_t3, 0) tax_t3, coalesce(f.tax_est_annual, 0) tax_est_annual, coalesce(f.contributions, 0) contributions, coalesce(f.distributions, 0) distributions,
@@ -72,7 +91,7 @@ export async function portfolioData(ids: number[] | null) {
     left join app.property_inputs i using (property_id)
     left join fin f using (property_id) left join gl g using (property_id)
     left join silver.loans l using (property_id)
-    where ${inScope("pr.property_id")} order by pr.property_name`, ids);
+    where ${inScope("pr.property_id")} order by pr.property_name`, [ids, period.from, period.to, Math.max(period.months, 1)]);
 
   const props: PropertyView[] = base.map((r) => {
     const b = r as unknown as PropertyView;
